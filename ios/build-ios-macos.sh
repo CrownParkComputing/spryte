@@ -27,7 +27,8 @@
 #   SIGNING_CERT_SHA1 optional, pins the export to one certificate
 #   BUILD_NUMBER      CFBundleVersion; default is a UTC timestamp, because App
 #                     Store Connect refuses one it has already seen
-#   MARKETING_VERSION default 1.0
+#   MARKETING_VERSION default 2.0 (App Store Connect has 1.0 on sale and
+#                     refuses a build that does not carry a higher version)
 #   EXPORT_METHOD     method written to ExportOptions.plist: app-store-connect
 #                     (default), release-testing (ad hoc) ...
 #   EXPORT_NAME       directory under build/ios-arm64 the IPA is exported to
@@ -48,7 +49,7 @@ PROFILE_NAME="${PROFILE_NAME:-}"
 SIGN_IDENTITY="${SIGN_IDENTITY:-Apple Distribution}"
 SIGNING_CERT_SHA1="${SIGNING_CERT_SHA1:-}"
 BUILD_NUMBER="${BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
-MARKETING_VERSION="${MARKETING_VERSION:-1.0}"
+MARKETING_VERSION="${MARKETING_VERSION:-2.0}"
 EXPORT_METHOD="${EXPORT_METHOD:-app-store-connect}"
 EXPORT_NAME="${EXPORT_NAME:-export}"
 EXPORT_ONLY="${EXPORT_ONLY:-0}"
