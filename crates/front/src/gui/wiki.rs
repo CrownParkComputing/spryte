@@ -124,29 +124,29 @@ pub const BOOKS: [(&str, &[(&str, &str)]); 2] = [
 ];
 
 /// Where the project lives.
-pub const REPO_URL: &str = "https://github.com/CrownParkComputing/cleanroom-3do";
+pub const REPO_URL: &str = "https://github.com/CrownParkComputing/spryte";
 
 /// The project documentation, as clickable links.
 pub const LINKS: [(&str, &str); 5] = [
     (
         "Repository",
-        "https://github.com/CrownParkComputing/cleanroom-3do",
+        "https://github.com/CrownParkComputing/spryte-core",
     ),
     (
         "CLEAN-ROOM.md",
-        "https://github.com/CrownParkComputing/cleanroom-3do/blob/main/CLEAN-ROOM.md",
+        "https://github.com/CrownParkComputing/spryte-core/blob/main/CLEAN-ROOM.md",
     ),
     (
         "Introduction",
-        "https://github.com/CrownParkComputing/cleanroom-3do/blob/main/docs/introduction.md",
+        "https://github.com/CrownParkComputing/spryte-core/blob/main/docs/introduction.md",
     ),
     (
         "Derivation",
-        "https://github.com/CrownParkComputing/cleanroom-3do/blob/main/docs/derivation.md",
+        "https://github.com/CrownParkComputing/spryte-core/blob/main/docs/derivation.md",
     ),
     (
         "Ledger",
-        "https://github.com/CrownParkComputing/cleanroom-3do/blob/main/docs/ledger.md",
+        "https://github.com/CrownParkComputing/spryte-core/blob/main/docs/ledger.md",
     ),
 ];
 
