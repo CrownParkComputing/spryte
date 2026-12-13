@@ -1,0 +1,37 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/front",
+    "crates/spryte-ios",
+    "crates/library",
+    "tools/compat-gen",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+license = "LicenseRef-Spryte-Source-Available-1.0"
+repository = "https://github.com/CrownParkComputing/spryte"
+publish = false
+
+[workspace.dependencies]
+toml = "0.8"
+
+# The emulation core lives in the sibling repository,
+# https://github.com/CrownParkComputing/spryte-core, and is reached through
+# the git dependency declared in each crate. To build against a local
+# checkout instead, put this block in an uncommitted .cargo/config.toml
+# (or uncomment it here):
+#
+# [patch."https://github.com/CrownParkComputing/spryte-core"]
+# retro3do-core = { path = "../spryte-core/crates/core" }
+# retro3do-trace = { path = "../spryte-core/crates/trace" }
+# retro3do-harness = { path = "../spryte-core/crates/harness" }
+
+[profile.test]
+opt-level = 2
+
+[profile.release]
+lto = "fat"
+codegen-units = 1

@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: LicenseRef-Spryte-Source-Available-1.0
+
+[package]
+name = "compat-gen"
+description = "The compatibility table's data, its rendering and its gate."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+retro3do-library = { path = "../../crates/library" }
+toml.workspace = true

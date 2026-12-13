@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: LicenseRef-Spryte-Source-Available-1.0
+[package]
+name = "retro3do-library"
+description = "The acceptance list: the 3DO's commercial library, measured."
+version.workspace = true
+edition.workspace = true
+rust-version = "1.89"
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+retro3do-core = { git = "https://github.com/CrownParkComputing/spryte-core", branch = "main" }
+retro3do-front = { path = "../front" }
+toml = { workspace = true }
+
+[lib]
+path = "src/lib.rs"

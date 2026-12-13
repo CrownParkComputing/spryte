@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LicenseRef-Spryte-Source-Available-1.0
+#
+# A measurement of one title of the library that could not be run.
+# Written by `cargo run -p retro3do-front --bin compat-measure`.
+
+[[record]]
+title = "Doom"
+slug = "doom"
+dump = "Doom (USA).chd"
+bios = "panafz1.bin"
+
+[record.boots]
+verdict = "no"
+reason = "the image could not be opened, so there was nothing to run: open disc Doom (USA).chd: invalid data"
+
+[record.runs]
+verdict = "no"
+reason = "the image could not be opened, so there was nothing to run: open disc Doom (USA).chd: invalid data"
+
+[record.matches]
+verdict = "unmeasured"
+reason = "the image could not be opened, so there was nothing to run: open disc Doom (USA).chd: invalid data"
+
+[record.optimised]
+verdict = "unmeasured"
+reason = "the image could not be opened, so there was nothing to run: open disc Doom (USA).chd: invalid data"

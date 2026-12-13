@@ -1,0 +1,18 @@
+spryte
+
+Copyright (c) 2026 Crown Park Computing. All rights reserved.
+
+This project is source-available under the Spryte Source-Available Licence
+(see LICENSE); any use beyond reading it requires prior written permission
+from Crown Park Computing.
+
+Third-party material
+--------------------
+
+- The corpus of third-party documentation the emulation core was written
+  from is not part of this repository. It is fetched by corpus/fetch.sh in
+  the spryte-core repository from the community archives
+  trapexit/3do-devkit and trapexit/3do-docs, and remains under its upstream
+  terms.
+- Rust dependencies are used under their own licences; the exact set is
+  listed by Cargo.lock.

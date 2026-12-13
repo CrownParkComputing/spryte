@@ -1,0 +1,62 @@
+# xcodegen spec for the Spryte app shell. `build-ios-macos.sh` generates the
+# Xcode project from this after building the Rust static library, which holds
+# everything (the front end, the core, wgpu, and SDL3 linked statically). The
+# shell itself is one C file.
+name: Spryte
+options:
+  bundleIdPrefix: com.crownparkcomputing
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    ENABLE_BITCODE: NO
+    # Set by the build script; defaults keep a hand-opened project working.
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Spryte:
+    type: application
+    platform: iOS
+    sources:
+      - path: main.c
+      - path: Assets.xcassets
+      - path: PrivacyInfo.xcprivacy
+    settings:
+      base:
+        PRODUCT_NAME: Spryte
+        PRODUCT_BUNDLE_IDENTIFIER: com.crownparkcomputing.spryte
+        INFOPLIST_FILE: Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO
+        # Where build-ios-macos.sh put libspryte_ios.a, per SDK.
+        "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": "$(SRCROOT)/../build/rust/aarch64-apple-ios/release"
+        "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": "$(SRCROOT)/../build/rust/aarch64-apple-ios-sim/release"
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+        OTHER_LDFLAGS:
+          - -lspryte_ios
+          - -lc++
+          - -lobjc
+          - -lz
+          # SDL3 (audio, game controllers) and wgpu's Metal backend. The Rust
+          # staticlib cannot carry link directives, so they are named here.
+          - -framework UIKit
+          - -framework Foundation
+          - -framework CoreFoundation
+          - -framework CoreGraphics
+          - -framework QuartzCore
+          - -framework Metal
+          - -framework MetalKit
+          - -framework IOSurface
+          - -framework AVFoundation
+          - -framework AudioToolbox
+          - -framework CoreAudio
+          - -framework CoreMedia
+          - -framework CoreMotion
+          - -framework CoreHaptics
+          - -framework GameController
+          - -framework CoreVideo
+          - -framework UniformTypeIdentifiers
+          - -framework OpenGLES

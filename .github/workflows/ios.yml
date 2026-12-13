@@ -1,0 +1,233 @@
+name: iOS
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Upload the App Store build to App Store Connect (a push to main always does)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spryte-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BUNDLE_ID: com.crownparkcomputing.spryte
+  TEAM_ID: 88A3T9K9C5
+
+jobs:
+  # Unsigned, no secrets: a broken tree fails here even where the release job
+  # is skipped (forks, pull requests).
+  simulator:
+    name: iOS simulator (unsigned)
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - name: Use Xcode 26
+        # Not 27: the iOS 27 SDK requires the UIScene lifecycle, which the
+        # winit UIKit backend does not adopt; the app then dies at launch.
+        run: |
+          x=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$x"
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim,aarch64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+      - name: Build for the simulator
+        run: TARGET=simulator ./ios/build-ios-macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spryte-simulator
+          path: build/xcode-simulator/Build/Products/Release-iphonesimulator/Spryte.app
+          if-no-files-found: error
+
+  # Signed build. Needs these repository secrets:
+  #   DIST_P12_BASE64     Apple Distribution certificate + private key, base64 .p12
+  #   DIST_P12_PASSWORD   its password
+  #   ASC_KEY_ID          App Store Connect API key id
+  #   ASC_ISSUER_ID       App Store Connect issuer id
+  #   ASC_KEY_P8_BASE64   the API key (.p8), base64
+  # The two provisioning profiles are not stored: ios/fetch-profile.py fetches
+  # them from App Store Connect by name on every build.
+  release:
+    name: Archive, export and upload
+    runs-on: macos-26
+    needs: simulator
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    timeout-minutes: 90
+    env:
+      HAS_SIGNING: ${{ secrets.DIST_P12_BASE64 != '' && secrets.ASC_KEY_P8_BASE64 != '' }}
+      APPSTORE_PROFILE: Spryte AppStore CI
+      ADHOC_PROFILE: Spryte AdHoc iPad
+    steps:
+      - uses: actions/checkout@v5
+      - name: Use Xcode 26
+        run: |
+          x=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$x"
+          xcodebuild -version
+      - name: Require an SDK App Store Connect will accept
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iphoneos SDK: $sdk"
+          [ "${sdk%%.*}" -ge 26 ] || { echo "::error::iOS SDK $sdk is too old"; exit 1; }
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Write the signing material
+        if: env.HAS_SIGNING == 'true'
+        env:
+          DIST_P12_BASE64: ${{ secrets.DIST_P12_BASE64 }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/signing"; mkdir -p "$D"; chmod 700 "$D"
+          printf '%s' "$DIST_P12_BASE64"   | base64 --decode > "$D/dist.p12"
+          printf '%s' "$ASC_KEY_P8_BASE64" | base64 --decode > "$D/asc_key.p8"
+          echo "D=$D" >> "$GITHUB_ENV"
+
+      # The profiles are fetched from Apple by name each build; they are not
+      # secret.
+      - name: Fetch the provisioning profiles
+        if: env.HAS_SIGNING == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          export ASC_KEY_PATH="$D/asc_key.p8"
+          python3 ios/fetch-profile.py --bundle-id "$BUNDLE_ID" \
+            --name "$APPSTORE_PROFILE" --out "$D/appstore.mobileprovision"
+          python3 ios/fetch-profile.py --bundle-id "$BUNDLE_ID" \
+            --name "$ADHOC_PROFILE" --out "$D/adhoc.mobileprovision"
+
+      - name: Import signing certificate and profiles
+        if: env.HAS_SIGNING == 'true'
+        env:
+          DIST_P12_PASSWORD: ${{ secrets.DIST_P12_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYCHAIN=build.keychain
+          security create-keychain -p actions "$KEYCHAIN"
+          security default-keychain -s "$KEYCHAIN"
+          security set-keychain-settings "$KEYCHAIN"
+          security unlock-keychain -p actions "$KEYCHAIN"
+          security import "$D/dist.p12" -k "$KEYCHAIN" -P "$DIST_P12_PASSWORD" -T /usr/bin/codesign
+          # codesign: in the partition list or every signing attempt fails
+          # with errSecInternalComponent, which reads like a broken certificate.
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k actions "$KEYCHAIN"
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          for f in appstore adhoc; do
+            uuid=$(security cms -D -i "$D/$f.mobileprovision" | plutil -extract UUID raw -o - -)
+            cp "$D/$f.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/"$uuid".mobileprovision
+          done
+
+      - name: Choose a build number
+        id: buildno
+        run: echo "n=$(date -u +%Y%m%d%H%M)" >> "$GITHUB_OUTPUT"
+
+      - name: Build and archive, export for the App Store
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          set -euo pipefail
+          TEAM_ID="$TEAM_ID" PROFILE_NAME="$APPSTORE_PROFILE" \
+          SIGN_IDENTITY="Apple Distribution" \
+          BUILD_NUMBER="${{ steps.buildno.outputs.n }}" \
+          ARCHIVE=1 ./ios/build-ios-macos.sh
+
+      # The same archive, signed again for ad-hoc installation on the
+      # registered iPad: no second build, so it is the same binary.
+      - name: Export ad hoc
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          set -euo pipefail
+          TEAM_ID="$TEAM_ID" PROFILE_NAME="$ADHOC_PROFILE" \
+          SIGN_IDENTITY="Apple Distribution" \
+          ARCHIVE=1 EXPORT_ONLY=1 EXPORT_METHOD=release-testing EXPORT_NAME=export-adhoc \
+          ./ios/build-ios-macos.sh
+
+      - name: Verify the bundle cannot be discarded in processing
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          set -euo pipefail
+          app=build/ios-arm64/Spryte.xcarchive/Products/Applications/Spryte.app
+          plist="$app/Info.plist"
+          [ -f "$plist" ] || { echo "::error::no app in the archive"; exit 1; }
+          need() {
+            /usr/bin/plutil -extract "$1" raw -o - "$plist" >/dev/null 2>&1 \
+              || { echo "::error::$1 is missing from the built bundle"; exit 1; }
+          }
+          need CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName
+          need ITSAppUsesNonExemptEncryption
+          got=$(/usr/bin/plutil -extract CFBundleIdentifier raw -o - "$plist")
+          [ "$got" = "$BUNDLE_ID" ] || { echo "::error::bundle id is $got"; exit 1; }
+          bin="$app/Spryte"
+          check_api() {
+            if nm -u "$bin" 2>/dev/null | grep -q "$1"; then need "$2"; echo "  $1 -> $2 present"; fi
+          }
+          check_api AVCaptureDevice   NSCameraUsageDescription
+          check_api AVAudioSession    NSMicrophoneUsageDescription
+          check_api CMMotionManager   NSMotionUsageDescription
+          check_api CLLocationManager NSLocationWhenInUseUsageDescription
+          check_api PHPhotoLibrary    NSPhotoLibraryUsageDescription
+          check_api CBCentralManager  NSBluetoothAlwaysUsageDescription
+          echo "bundle looks deliverable"
+
+      - name: Require both IPAs
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          set -euo pipefail
+          for d in export export-adhoc; do
+            ipa=$(find "build/ios-arm64/$d" -name '*.ipa' -print -quit)
+            [ -n "$ipa" ] || { echo "::error::no ipa was exported to $d"; exit 1; }
+            echo "$d: $ipa"
+          done
+
+      # Only a push to main, or a manual run that asks for it, may deliver a
+      # build to App Store Connect.
+      - name: Upload to App Store Connect
+        if: env.HAS_SIGNING == 'true' && (github.event_name == 'push' || inputs.upload)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          ipa=$(find build/ios-arm64/export -name '*.ipa' -print -quit)
+          mkdir -p ~/.appstoreconnect/private_keys
+          cp "$D/asc_key.p8" ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
+          xcrun altool --upload-app -f "$ipa" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+
+      - uses: actions/upload-artifact@v4
+        if: env.HAS_SIGNING == 'true'
+        with:
+          name: spryte-ios
+          path: build/ios-arm64/export/*.ipa
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: env.HAS_SIGNING == 'true'
+        with:
+          name: spryte-adhoc-ipa
+          path: build/ios-arm64/export-adhoc/*.ipa
+          if-no-files-found: error
+
+      - name: Remove the signing material
+        if: always() && env.HAS_SIGNING == 'true'
+        run: |
+          rm -rf "$D" ~/.appstoreconnect/private_keys
+          security delete-keychain build.keychain || true

@@ -1,0 +1,12 @@
+Doom (USA).chd
+Missing CHD signature. First eight bytes are 85 88 bc 19 17 80 63 a7.
+
+original
+title diagnostic: instructions 0; cycles 0; complete frames 0; drive medium reads: 0 calls, 0 bytes; mounted disc None; stop None
+launcher: mount disc: invalid data
+exit 1
+
+optimised
+title diagnostic: instructions 0; cycles 0; complete frames 0; drive medium reads: 0 calls, 0 bytes; mounted disc None; stop None
+launcher: mount disc: invalid data
+exit 1

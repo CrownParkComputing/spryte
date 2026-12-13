@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: LicenseRef-Spryte-Source-Available-1.0
+--- a/build_fz1.py
++++ b/build_fz1.py
+@@ -1,4 +1,5 @@
+ #!/usr/bin/env python3
++# SPDX-License-Identifier: LicenseRef-Spryte-Source-Available-1.0
+ """Build a Panasonic FZ-1 "REAL 3DO Interactive Multiplayer" in Blender.
+ 
+ Built as a real-time asset for an emulator front end: the console is orbited,
+@@ -474,6 +475,29 @@
+                           rotation=(0, 0, 0), extrude=0.45 * MM), palette['panel'])
+         mark.parent = root
+ 
++    # Authority: Brief 034, The screen; service manual 1-2/1-3; ref photographs.
++    # The real lid has no display. This virtual 4:3 inset is a host choice,
++    # centred within the measured 240 x 222 mm lid, 22 mm from its side edges.
++    # Its 196 x 147 mm aperture clears the lid's 30 mm corner radii. A physical
++    # screen drawing would be needed to claim hardware screen dimensions.
++    glass = material('ScreenGlass', (0.008, 0.010, 0.012), roughness=0.12)
++    bsdf = glass.node_tree.nodes['Principled BSDF']
++    bsdf.inputs['IOR'].default_value = 1.5
++    bsdf.inputs['Transmission Weight'].default_value = 0.15
++    screen_mesh = bpy.data.meshes.new('ScreenSurface')
++    screen_mesh.from_pydata([(-98 * MM, -73.5 * MM, H + 1 * MM),
++                             (98 * MM, -73.5 * MM, H + 1 * MM),
++                             (98 * MM, 73.5 * MM, H + 1 * MM),
++                             (-98 * MM, 73.5 * MM, H + 1 * MM)], [], [(0, 1, 2, 3)])
++    screen = bpy.data.objects.new('Screen', screen_mesh)
++    bpy.context.collection.objects.link(screen)
++    screen.parent = root
++    paint(screen, glass)
++    uv = screen_mesh.uv_layers.new(name='ScreenUV')
++    # Viewed from the front: image top points toward the rear; glTF flips V.
++    for loop, coord in zip(uv.data, ((0, 0), (1, 0), (1, 1), (0, 1))):
++        loop.uv = coord
++
+     # --- the fascia --------------------------------------------------------
+     # Below the controls the face steps forward again; the controller port is
+     # cut into that lower band, 35 mm right of centre.
+@@ -697,7 +721,7 @@
+ 
+ # The pieces a front end drives: left out of the static join so they stay
+ # addressable - press them, light them, tint them.
+-CONTROLS = ('PowerButton', 'OpenCloseButton', 'ReadyLamp', 'AccessLamp')
++CONTROLS = ('PowerButton', 'OpenCloseButton', 'ReadyLamp', 'AccessLamp', 'Screen')
+ 
+ 
+ def finalise(root):

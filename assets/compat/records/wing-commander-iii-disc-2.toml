@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LicenseRef-Spryte-Source-Available-1.0
+#
+# A measurement of one title of the library that could not be run.
+# Written by `cargo run -p retro3do-front --bin compat-measure`.
+
+[[record]]
+title = "Wing Commander III - Heart of the Tiger (Disc 2)"
+slug = "wing-commander-iii-disc-2"
+dump = "Wing Commander III - Heart of the Tiger (USA, Europe) (Disc 2).chd"
+bios = "panafz1.bin"
+
+[record.boots]
+verdict = "no"
+reason = "the image could not be opened, so there was nothing to run: open disc Wing Commander III - Heart of the Tiger (USA, Europe) (Disc 2).chd: read error"
+
+[record.runs]
+verdict = "no"
+reason = "the image could not be opened, so there was nothing to run: open disc Wing Commander III - Heart of the Tiger (USA, Europe) (Disc 2).chd: read error"
+
+[record.matches]
+verdict = "unmeasured"
+reason = "the image could not be opened, so there was nothing to run: open disc Wing Commander III - Heart of the Tiger (USA, Europe) (Disc 2).chd: read error"
+
+[record.optimised]
+verdict = "unmeasured"
+reason = "the image could not be opened, so there was nothing to run: open disc Wing Commander III - Heart of the Tiger (USA, Europe) (Disc 2).chd: read error"

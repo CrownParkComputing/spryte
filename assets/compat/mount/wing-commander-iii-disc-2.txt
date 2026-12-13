@@ -1,0 +1,12 @@
+Wing Commander III - Heart of the Tiger (USA, Europe) (Disc 2).chd
+CHD v5 hunk map starts at byte 545367610, beyond the 71778047-byte file.
+
+original
+title diagnostic: instructions 0; cycles 0; complete frames 0; drive medium reads: 0 calls, 0 bytes; mounted disc None; stop None
+launcher: mount disc: read error
+exit 1
+
+optimised
+title diagnostic: instructions 0; cycles 0; complete frames 0; drive medium reads: 0 calls, 0 bytes; mounted disc None; stop None
+launcher: mount disc: read error
+exit 1

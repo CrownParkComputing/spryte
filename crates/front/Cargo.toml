@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: LicenseRef-Spryte-Source-Available-1.0
+
+[package]
+name = "retro3do-front"
+description = "SDL3 window, pad and disc picker for the two 3DO profiles."
+version.workspace = true
+edition.workspace = true
+rust-version = "1.89"
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+retro3do-core = { git = "https://github.com/CrownParkComputing/spryte-core", branch = "main" }
+sdl3 = { version = "0.20", features = ["raw-window-handle"] }
+wgpu = { version = "30.0.2", default-features = false, features = ["std", "parking_lot", "wgsl"] }
+gltf = { version = "1.4", default-features = false, features = ["utils", "names", "import"] }
+pollster = "0.4"
+bytemuck = { version = "1.25", features = ["derive"] }
+ultraviolet = "0.10"
+chd = "=0.4.0"
+opticaldiscs = { version = "=0.16.3", default-features = false }
+egui = "0.36"
+eframe = { version = "0.36", default-features = false, features = ["default_fonts", "wgpu"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+
+# Desktop windowing and graphics backends. Apple targets get Metal only, and
+# have no X11 or Wayland.
+[target.'cfg(not(any(target_os = "ios", target_os = "macos")))'.dependencies]
+wgpu = { version = "30.0.2", default-features = false, features = ["vulkan", "gles"] }
+eframe = { version = "0.36", default-features = false, features = ["x11", "wayland"] }
+
+[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
+wgpu = { version = "30.0.2", default-features = false, features = ["metal"] }
+
+[features]
+# Build SDL3 from the vendored sources and link it statically. Needed for
+# the iOS app, whose build script (ios/build-ios-macos.sh) runs on macOS where
+# the iOS SDK exists; it cannot be built on the Linux development box.
+sdl-static = ["sdl3/build-from-source-static"]
+
+[dev-dependencies]
+naga = { version = "30.0.2", features = ["wgsl-in"] }
+chd = { version = "=0.4.0", features = ["encode"] }

@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: LicenseRef-Spryte-Source-Available-1.0
+#
+# A measurement of one title of the library, in both profiles, and the
+# diagnosis of where the boot stops. Written by
+# `cargo run -p retro3do-front --bin compat-measure`.
+# The values are what the machine did, not what it was expected to do.
+#
+# The record is in the shape crates/library/src/record.rs parses, so the
+# table can read it; the diagnosis at the end is this tool's own.
+
+[[record]]
+title = "Road & Track Presents - The Need for Speed"
+slug = "need-for-speed"
+dump = "Road & Track Presents - The Need for Speed (USA, Europe).chd"
+bios = "panafz1.bin"
+
+[record.boots]
+verdict = "no"
+reason = "the capture shows no picture past the BIOS's own boot animation: the machine presented 249 frames, read 1525760 bytes of the disc in 660 reads, issued 64 drive command bytes and touched the expansion bus (select 4975, poll 4339, command 4854, data 927744, control 3487 accesses); the machine ran 249 frames without stopping"
+evidence = ["assets/compat/frames/need-for-speed-original-native.ppm"]
+
+[record.runs]
+verdict = "no"
+reason = "the title never started, so it never played"
+
+[record.matches]
+verdict = "unmeasured"
+reason = "the title never reached the hardware path, and no FZ-1 capture of this title exists to compare it against"
+
+[record.optimised]
+verdict = "unmeasured"
+reason = "the title does not run in either profile, so there is no title picture to compare; the two profiles drew the same picture for the frames the machine did produce (true), and the Optimised presentation was the declared transform of the Original picture (true)"
+
+[record.original]
+profile = "original"
+frames = 249
+instructions = 94568745
+cycles = 178325372
+disc_bytes = 1525760
+artifact = "assets/compat/frames/need-for-speed-original-native.ppm"
+
+[record.optimised_run]
+profile = "optimised"
+frames = 249
+instructions = 94568745
+cycles = 178325372
+disc_bytes = 1525760
+
+[record.difference]
+kind = "identical"
+
+[record.diagnosis]
+frames_requested = 600
+scale = 2
+disc_reads = 660
+declared_transform = true
+expansion_accesses = "select 4975 poll 4339 command 4854 data 927744 control 3487"
+expansion_accesses_optimised = "select 4975 poll 4339 command 4854 data 927744 control 3487"
+drive_commands = [
+  "83",
+  "00",
+  "00",
+  "00",
+  "00",
+  "00",
+  "00",
+  "82",
+  "00",
+  "00",
+  "00",
+  "00",
+  "00",
+  "00",
+  "8b",
+  "00",
+  "00",
+  "00",
+  "00",
+  "00",
+  "00",
+  "8d",
+  "00",
+  "00",
+  "00",
+  "00",
+  "00",
+  "00",
+  "8c",
+  "00",
+  "01",
+  "00",
+  "00",
+  "00",
+  "00",
+  "10",
+  "00",
+  "02",
+  "00",
+  "00",
+  "00",
+  "01",
+  "10",
+  "00",
+  "02",
+  "01",
+  "00",
+  "00",
+  "01",
+  "10",
+  "00",
+  "02",
+  "02",
+  "00",
+  "00",
+  "01",
+  "10",
+  "00",
+  "02",
+  "03",
+  "00",
+  "00",
+  "01",
+  "10",
+]
+last_accesses = [
+  "r 0x03400040 CLIO 64",
+  "r 0x03400048 CLIO 72",
+  "w 0x03400044 CLIO 68",
+  "w 0x03400118 CLIO 280",
+  "w 0x0340011c CLIO 284",
+  "w 0x03400200 CLIO 512",
+  "r 0x03400040 CLIO 64",
+  "r 0x03400048 CLIO 72",
+]

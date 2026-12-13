@@ -1,0 +1,61 @@
+Spryte Source-Available Licence
+Version 1.0
+
+Copyright (c) 2026 Crown Park Computing. All rights reserved.
+
+This repository is published so that its source code, documentation and
+provenance records can be read and inspected. Publication is not a grant of
+any licence to use the software.
+
+1. Permitted without asking
+
+   You may view and read the source code and documentation, and make the
+   copies that GitHub's own service makes when you view or fork the
+   repository on GitHub, as GitHub's Terms of Service require.
+
+2. Requires prior written permission
+
+   Every other use requires prior written permission from Crown Park
+   Computing, including but not limited to:
+
+   a. building, compiling, running or installing the software, or any part
+      of it;
+   b. copying, modifying, translating or creating derivative works;
+   c. distributing, publishing, sublicensing or selling the software, any
+      part of it or any derivative work, in source or binary form;
+   d. including any part of it in another product, emulator, library,
+      service or app store listing;
+   e. using any part of it to train, fine-tune or evaluate a machine
+      learning model.
+
+   To ask for permission, contact Crown Park Computing through
+   https://www.crownparkcomputing.com/. Permission is only given in writing,
+   and only on the terms stated in that permission.
+
+3. Third-party material
+
+   Files that carry their own copyright or licence notice, including the
+   vendored documents under corpus/ and third-party dependencies fetched at
+   build time, remain under their own terms and are not covered by this
+   licence.
+
+4. Names
+
+   This licence grants no right to use the names "Spryte" or "Crown Park
+   Computing", or any associated logo or icon.
+
+5. No warranty
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+   OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+   NO EVENT SHALL CROWN PARK COMPUTING BE LIABLE FOR ANY CLAIM, DAMAGES OR
+   OTHER LIABILITY ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
+   OR ITS USE.
+
+6. Termination
+
+   Any use outside sections 1 and 2 automatically ends any rights you have
+   under this licence.
+
+SPDX-License-Identifier: LicenseRef-Spryte-Source-Available-1.0

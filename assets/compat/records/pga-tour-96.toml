@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: LicenseRef-Spryte-Source-Available-1.0
+#
+# A measurement of one title of the library, in both profiles, and the
+# diagnosis of where the boot stops. Written by
+# `cargo run -p retro3do-front --bin compat-measure`.
+# The values are what the machine did, not what it was expected to do.
+#
+# The record is in the shape crates/library/src/record.rs parses, so the
+# table can read it; the diagnosis at the end is this tool's own.
+
+[[record]]
+title = "PGA Tour 96"
+slug = "pga-tour-96"
+dump = "PGA Tour 96 (USA) (RE-1).chd"
+bios = "panafz1.bin"
+
+[record.boots]
+verdict = "no"
+reason = "the title's own boot code never ran: the FZ-1 BIOS drew its logo screen, read 0 bytes of the disc and issued no command to the drive in 4 frames; it never touched the expansion bus (select 20, poll 5, command 0, data 0, control 2 accesses), so it never went looking for the disc; the machine stopped: ResetHeld"
+evidence = ["assets/compat/frames/bios-logo-original-native.ppm"]
+
+[record.runs]
+verdict = "no"
+reason = "the title never started, so it never played"
+
+[record.matches]
+verdict = "unmeasured"
+reason = "the title never reached the hardware path, and no FZ-1 capture of this title exists to compare it against"
+
+[record.optimised]
+verdict = "unmeasured"
+reason = "the title does not run in either profile, so there is no title picture to compare; the two profiles drew the same picture for the frames the machine did produce (true), and the Optimised presentation was the declared transform of the Original picture (true)"
+
+[record.original]
+profile = "original"
+frames = 4
+instructions = 3879214
+cycles = 7426644
+disc_bytes = 0
+stop = "ResetHeld"
+artifact = "assets/compat/frames/bios-logo-original-native.ppm"
+
+[record.optimised_run]
+profile = "optimised"
+frames = 4
+instructions = 3879214
+cycles = 7426644
+disc_bytes = 0
+stop = "ResetHeld"
+
+[record.difference]
+kind = "identical"
+
+[record.diagnosis]
+frames_requested = 600
+scale = 2
+disc_reads = 0
+declared_transform = true
+expansion_accesses = "select 20 poll 5 command 0 data 0 control 2"
+expansion_accesses_optimised = "select 20 poll 5 command 0 data 0 control 2"
+drive_commands = [
+]
+last_accesses = [
+  "r 0x03400034 CLIO 52",
+  "r 0x03400034 CLIO 52",
+  "r 0x03400034 CLIO 52",
+  "r 0x03400034 CLIO 52",
+  "w 0x03300008 MADAM 8",
+  "w 0x03400308 CLIO 776",
+  "w 0x03400540 CLIO 1344",
+  "w 0x03400028 CLIO 40",
+]

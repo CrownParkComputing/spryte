@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-Spryte-Source-Available-1.0
+
+[package]
+name = "spryte-ios"
+description = "Static library entry point of the Spryte iOS app: the shelf GUI behind one C symbol."
+version.workspace = true
+edition.workspace = true
+rust-version = "1.89"
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+# Front end only. The core is reached through the front end's public API; this
+# crate has no dependency on it and carries no emulation code.
+retro3do-front = { path = "../front" }
+
+[features]
+sdl-static = ["retro3do-front/sdl-static"]

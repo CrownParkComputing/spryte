@@ -1,0 +1,9 @@
+/target
+/build
+/.tmp
+*.ipa
+*.dmg
+/ios/Spryte.xcodeproj
+# Local build overrides, e.g. the [patch] block that points the spryte-core
+# git dependency at a sibling checkout.
+/.cargo/local.toml
