@@ -1068,6 +1068,13 @@ impl GuiApp {
             t: 0.0,
             art_wait: 0.0,
         });
+        if self.games[index].is_demo() {
+            // The demo has no disc, so there is no label to paint on the
+            // platter; clearing both means the drop never waits for art.
+            self.machine.disc_art = None;
+            self.machine.disc_uploaded = None;
+            return;
+        }
         // Get the new disc's picture decoding while the drawer runs out.
         let art_key = self.games[index]
             .disc_art
@@ -1109,6 +1116,23 @@ impl GuiApp {
                 .map_or_else(|| "the disc".to_string(), |game| game.title.clone());
             let discs = self.state.disc_paths.len().max(1);
             self.start_disc_boot(&title, discs);
+            return;
+        }
+        let demo = self
+            .selected
+            .and_then(|index| self.games.get(index))
+            .is_some_and(|game| game.is_demo());
+        if demo {
+            // The demo brings its own ROM and needs no disc or BIOS.
+            match self.power_on_demo() {
+                Ok(()) => {
+                    self.state.status = "playing the Spryte Original Hardware Demo".to_string();
+                    self.state.textures.picture_live = false;
+                    self.machine.boot_dwell = BOOT_DWELL;
+                    self.state.view = View::Machine;
+                }
+                Err(error) => self.state.status = error,
+            }
             return;
         }
         match self.power_on() {
@@ -1236,6 +1260,18 @@ impl GuiApp {
         };
         let title = game.title.clone();
         let discs = game.discs.len();
+        let demo = game.is_demo();
+        if demo {
+            // Nothing to read: the demo boots from the app's own ROM.
+            match self.power_on_demo() {
+                Ok(()) => {
+                    self.state.status = format!("playing {title}");
+                    self.state.view = View::Playing;
+                }
+                Err(error) => self.state.status = error,
+            }
+            return;
+        }
         self.state.disc = Some(game.path.clone());
         self.state.disc_paths = game.discs.clone();
         self.start_disc_boot(&title, discs);
@@ -1467,6 +1503,56 @@ mod tests {
             View::Machine,
             "the console holds the view while the drive reads"
         );
+    }
+
+    #[test]
+    fn power_boots_the_demo_from_rom_with_no_disc_in_the_drawer() {
+        //! With the demo selected and the drawer shut on nothing, POWER
+        //! boots the app's own ROM instead of asking for a BIOS or a disc.
+        let root = scratch("demo-power");
+        let mut app = app_at(&root);
+        for _ in 0..120 {
+            app.animate_machine(0.05);
+        }
+        let demo = app.games.len() - 1;
+        assert!(app.games[demo].is_demo(), "the demo is the last tile");
+        app.selected = Some(demo);
+        assert!(app.state.disc.is_none());
+
+        app.press_power();
+        assert!(app.machine.tray_open, "POWER runs the drawer out");
+        app.press_power();
+        assert!(app.state.running, "status: {}", app.state.status);
+        assert!(app.state.disc.is_none(), "no disc in the drive");
+        assert!(
+            app.state.pending_boot.is_none(),
+            "the demo never starts a disc boot"
+        );
+    }
+
+    #[test]
+    fn finishing_a_demo_load_powers_on_without_a_disc_boot() {
+        //! The load animation ends with the machine on: for the demo there
+        //! is no disc to read, so no disc boot is started.
+        let root = scratch("demo-load");
+        let mut app = app_at(&root);
+        let demo = app.games.len() - 1;
+        app.machine_insert(demo);
+        assert!(app.machine.load.is_some(), "the drawer is running");
+        assert!(
+            app.machine.disc_art.is_none(),
+            "nothing is painted on the platter"
+        );
+        assert!(app.state.disc.is_none());
+
+        app.finish_load();
+        assert!(app.state.running, "status: {}", app.state.status);
+        assert!(app.state.disc.is_none());
+        assert!(
+            app.state.pending_boot.is_none(),
+            "the demo never starts a disc boot"
+        );
+        assert_eq!(app.state.view, View::Playing);
     }
 
     #[test]

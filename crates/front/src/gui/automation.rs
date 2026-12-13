@@ -193,7 +193,11 @@ mod tests {
     fn resolve_game_accepts_indices_and_title_parts() {
         let root = scratch("resolve");
         let app = app_at(&root);
-        assert_eq!(app.games.len(), 1);
+        assert_eq!(
+            app.games.len(),
+            2,
+            "the scanned title and the built-in demo"
+        );
         assert_eq!(app.resolve_game("0"), Some(0));
         assert_eq!(app.resolve_game("9"), None);
         assert_eq!(app.resolve_game("crash"), Some(0));

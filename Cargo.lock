@@ -2433,7 +2433,7 @@ checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 [[package]]
 name = "retro3do-core"
 version = "0.1.0"
-source = "git+https://github.com/CrownParkComputing/spryte-core?branch=main#d97cdd0ef1ebc9c48b872fedd7d2d560d7aef90b"
+source = "git+https://github.com/CrownParkComputing/spryte-core?branch=main#2da3dec0172483ec6ec52274937845f3b82fe693"
 
 [[package]]
 name = "retro3do-front"

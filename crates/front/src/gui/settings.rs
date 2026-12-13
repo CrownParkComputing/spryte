@@ -823,7 +823,11 @@ mod tests {
         assert_eq!(app.bios_choice.as_deref(), Some("panafz10"));
         assert_eq!(app.cfg.bios_choice.as_deref(), Some("panafz10"));
         assert!(app.state.rom.as_ref().unwrap().ends_with("panafz10.bin"));
-        assert_eq!(app.games.len(), 1);
+        assert_eq!(
+            app.games.len(),
+            2,
+            "the scanned title and the built-in demo"
+        );
     }
 
     #[test]

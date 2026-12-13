@@ -497,23 +497,23 @@ mod tests {
     fn a_title_put_away_leaves_the_shelf_and_comes_back_on_show() {
         let root = scratch("hidden");
         let mut app = app_with(&root, &["Battle Chess (USA)", "Doom (USA)"]);
-        assert_eq!(app.games.len(), 2);
-        assert_eq!(app.visible_games().len(), 2);
+        assert_eq!(app.games.len(), 3, "two titles and the built-in demo");
+        assert_eq!(app.visible_games().len(), 3);
         assert_eq!(app.hidden_count(), 0);
 
         app.set_hidden(0, true);
         assert!(app.is_hidden(0), "the title is put away");
-        assert_eq!(app.visible_games(), vec![1], "and off the shelf");
+        assert_eq!(app.visible_games(), vec![1, 2], "and off the shelf");
         assert_eq!(app.hidden_count(), 1);
 
         // "Show" does not un-hide: it puts the whole shelf back on view.
         app.show_hidden = true;
-        assert_eq!(app.visible_games(), vec![0, 1]);
+        assert_eq!(app.visible_games(), vec![0, 1, 2]);
         assert!(app.is_hidden(0), "still marked as put away");
 
         app.set_hidden(0, false);
         app.show_hidden = false;
-        assert_eq!(app.visible_games(), vec![0, 1]);
+        assert_eq!(app.visible_games(), vec![0, 1, 2]);
         assert_eq!(app.hidden_count(), 0);
     }
 
@@ -536,7 +536,11 @@ mod tests {
         assert!(tall >= SHELF_MIN_H, "a tall window gets a shelf: {tall}");
         assert!(tall <= 380.0, "but never more than the strip needs: {tall}");
 
+        // The demo tile is always there, so an empty shelf means clearing
+        // the library outright.
         let mut empty = app_with(&scratch("height-empty"), &[]);
+        empty.games.clear();
+        empty.selected = None;
         empty.machine.tray_open = true;
         assert_eq!(empty.shelf_height(900.0), 0.0, "no discs, no shelf");
     }
@@ -565,17 +569,17 @@ mod tests {
         );
         let strip = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(600.0, 160.0));
 
-        let three = painted_images(&draw(&mut app, strip));
-        assert_eq!(three, 3, "one spine drawn per title on the shelf");
+        let four = painted_images(&draw(&mut app, strip));
+        assert_eq!(four, 4, "one spine drawn per title, the demo included");
 
         app.set_hidden(1, true);
-        let two = painted_images(&draw(&mut app, strip));
-        assert_eq!(two, 2, "a title put away is not drawn");
+        let three = painted_images(&draw(&mut app, strip));
+        assert_eq!(three, 3, "a title put away is not drawn");
 
         app.show_hidden = true;
         let back = painted_images(&draw(&mut app, strip));
         assert_eq!(
-            back, 3,
+            back, 4,
             "and is drawn again while hidden titles are on show"
         );
     }

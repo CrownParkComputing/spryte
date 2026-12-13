@@ -70,7 +70,7 @@ fn library_multidisc_launch_wires_disc_swap_and_nvram_persistence() {
 
     let mut app = GuiApp::new(None, cfg.clone());
     assert_eq!(app.state.view, View::Machine);
-    assert_eq!(app.games.len(), 1);
+    assert_eq!(app.games.len(), 2, "the folded title and the built-in demo");
     assert_eq!(app.games[0].discs.len(), 2);
 
     // Launching a folded multi-disc library entry must populate the full

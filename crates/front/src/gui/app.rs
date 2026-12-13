@@ -1670,7 +1670,7 @@ impl GuiApp {
 
     fn with_state(mut cfg: Config, mut state: State) -> Self {
         state.saves_dir = cfg.saves_dir.clone();
-        let games = config::scan_games(&cfg);
+        let games = config::library_games(&cfg);
         let bioses = config::scan_bios(&cfg);
         let media_count = config::scan_media(&cfg).len();
         let docs_count = config::scan_docs(&cfg).len();
@@ -1768,6 +1768,12 @@ impl GuiApp {
     /// Power on the machine with the configured BIOS ROM and optional disc.
     pub fn power_on(&mut self) -> Result<(), String> {
         self.state.power_on()
+    }
+
+    /// Power on the built-in demonstration ROM. It needs no BIOS file and no
+    /// disc: the demo is part of the app on every platform.
+    pub fn power_on_demo(&mut self) -> Result<(), String> {
+        self.state.power_on_bytes(retro3do_core::rom::DEMO, None)
     }
 
     /// Power off the machine and stop execution.

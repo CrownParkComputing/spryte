@@ -91,6 +91,10 @@ pub struct Config {
     pub pad_bind: Vec<(String, String)>,
 }
 
+/// Marker path of the built-in demo tile. It is not a file on disk: the
+/// demonstration ROM is part of the app itself (`retro3do_core::rom::DEMO`).
+pub const DEMO_PATH: &str = "spryte-builtin-demo";
+
 /// One shelf entry: a title and every disc that belongs to it, in play order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Game {
@@ -117,6 +121,35 @@ impl Game {
             discs: self.discs.len().max(1),
         }
     }
+
+    /// The built-in demonstration title. It has no disc and no artwork: the
+    /// machine boots the project's own ROM, so a fresh device can run it.
+    pub fn demo() -> Self {
+        Self {
+            path: PathBuf::from(DEMO_PATH),
+            discs: Vec::new(),
+            title: "Spryte Original Hardware Demo".to_string(),
+            cover: None,
+            cover_key: None,
+            back: None,
+            spine: None,
+            disc_art: None,
+            disc_key: None,
+        }
+    }
+
+    /// Whether this entry is the built-in demo rather than a scanned title.
+    pub fn is_demo(&self) -> bool {
+        self.discs.is_empty() && self.path == PathBuf::from(DEMO_PATH)
+    }
+}
+
+/// The shelf's entries: the scanned library, then the built-in demo, which is
+/// always the last tile so scanned indices never move.
+pub fn library_games(cfg: &Config) -> Vec<Game> {
+    let mut games = scan_games(cfg);
+    games.push(Game::demo());
+    games
 }
 
 /// The stock pad mapping from the shared SDL pad module.

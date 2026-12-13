@@ -22,7 +22,9 @@ impl GuiApp {
     /// Rescan games, BIOS images and the explicit artwork name map.
     pub fn refresh_library(&mut self) {
         self.cfg.name_map = config::load_name_map(&self.cfg);
-        self.games = config::scan_games(&self.cfg);
+        // The built-in demo is always the last tile, so scanning never
+        // moves the indices of real titles.
+        self.games = config::library_games(&self.cfg);
         self.cover_cache.clear();
         self.bioses = config::scan_bios(&self.cfg);
         self.media_count = config::scan_media(&self.cfg).len();
@@ -52,13 +54,24 @@ impl GuiApp {
             return;
         };
         self.selected = Some(index);
+        let demo = game.is_demo();
         let disc = game.path.clone();
         let disc_paths = game.discs.clone();
         let title = game.title.clone();
         let discs = disc_paths.len();
-        self.state.disc = Some(disc);
-        self.state.disc_paths = disc_paths;
+        if demo {
+            // The demo is part of the app: its marker path is not a disc, so
+            // the drive stays empty.
+            self.state.disc = None;
+            self.state.disc_paths.clear();
+        } else {
+            self.state.disc = Some(disc);
+            self.state.disc_paths = disc_paths;
+        }
         if play {
+            if demo {
+                return self.play_demo(&title);
+            }
             if self.state.rom.is_none() {
                 self.state.status = "no BIOS ROM selected".to_string();
                 return;
@@ -70,8 +83,21 @@ impl GuiApp {
                 }
                 Err(error) => self.state.status = error,
             }
+        } else if demo {
+            self.state.status = format!("{title} is ready to play; press Play");
         } else {
             self.state.status = format!("{title} inserted; press Power On to play");
+        }
+    }
+
+    /// Boot the built-in demo: its own ROM, no BIOS file and no disc.
+    fn play_demo(&mut self, title: &str) {
+        match self.power_on_demo() {
+            Ok(()) => {
+                self.state.status = format!("playing {title}");
+                self.state.view = View::Playing;
+            }
+            Err(error) => self.state.status = error,
         }
     }
 
@@ -95,8 +121,12 @@ impl GuiApp {
             if self.state.disc.is_none() {
                 if let Some(index) = self.selected {
                     if let Some(game) = self.games.get(index) {
-                        self.state.disc = Some(game.path.clone());
-                        self.state.disc_paths = game.discs.clone();
+                        // The demo's marker path is not a file: only a real
+                        // title goes back into the drive.
+                        if !game.is_demo() {
+                            self.state.disc = Some(game.path.clone());
+                            self.state.disc_paths = game.discs.clone();
+                        }
                     }
                 }
             }
@@ -363,7 +393,11 @@ mod tests {
     fn launcher_renders_headless_with_a_game_on_the_shelf() {
         let root = scratch("render");
         let mut app = app_at(&root);
-        assert_eq!(app.games.len(), 1);
+        assert_eq!(
+            app.games.len(),
+            2,
+            "the scanned title and the built-in demo"
+        );
         let ctx = egui::Context::default();
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
             app.view_launcher(ui);
@@ -385,6 +419,40 @@ mod tests {
         app.launch_game(0, true);
         assert!(!app.state.running);
         assert!(app.state.status.contains("BIOS"));
+    }
+
+    #[test]
+    fn the_demo_tile_plays_from_its_own_rom_with_no_disc_and_no_bios() {
+        //! A fresh device has no library and no BIOS file; the built-in demo
+        //! must still boot, from the app's own ROM.
+        let root = scratch("demo");
+        let mut app = app_at(&root);
+        assert!(app.state.rom.is_none(), "no BIOS file to read");
+        let index = app.games.len() - 1;
+        assert!(app.games[index].is_demo(), "the demo is the last tile");
+        assert!(app.games[index].discs.is_empty(), "and carries no disc");
+
+        app.launch_game(index, false);
+        assert_eq!(app.selected, Some(index));
+        assert!(!app.state.running, "boot leaves the machine off until Play");
+        assert!(app.state.disc.is_none(), "the marker path is not a disc");
+        assert!(app.state.disc_paths.is_empty());
+        assert!(
+            app.state.status.contains("ready to play"),
+            "status: {}",
+            app.state.status
+        );
+
+        app.launch_game(index, true);
+        assert!(app.state.running, "status: {}", app.state.status);
+        assert!(app.state.disc.is_none(), "no disc in the drive");
+        assert!(app.state.disc_paths.is_empty());
+        assert_eq!(app.state.status, "playing Spryte Original Hardware Demo");
+        assert_eq!(app.state.view, View::Playing);
+        assert!(
+            app.state.pending_boot.is_none(),
+            "the demo never starts a disc boot"
+        );
     }
 
     #[test]
@@ -416,7 +484,11 @@ mod tests {
         std::fs::write(cfg.games_dir.join("Star Control II (USA).chd"), b"x").unwrap();
 
         let mut app = GuiApp::new(None, cfg);
-        assert_eq!(app.games.len(), 2);
+        assert_eq!(
+            app.games.len(),
+            3,
+            "two scanned titles and the built-in demo"
+        );
         assert!(!app.launcher_list_view);
         assert!(app.cover_cache.is_empty());
 
@@ -431,7 +503,11 @@ mod tests {
         let mut out = ctx.run_ui(raw.clone(), |ui| {
             app.view_launcher(ui);
         });
-        assert_eq!(app.cover_cache.len(), 2, "both games should be cached");
+        assert_eq!(
+            app.cover_cache.len(),
+            3,
+            "both games and the demo should be cached"
+        );
         // Both cover textures must be uploaded via ctx.load_texture (User textures).
         let uploaded_covers = out
             .textures_delta
@@ -449,8 +525,8 @@ mod tests {
             })
             .count();
         assert_eq!(
-            uploaded_covers, 2,
-            "expected 2 cover textures uploaded on first frame"
+            uploaded_covers, 3,
+            "expected 3 cover textures uploaded on first frame"
         );
         out.textures_delta.clear();
 
