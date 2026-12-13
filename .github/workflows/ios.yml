@@ -212,15 +212,17 @@ jobs:
           cp "$D/asc_key.p8" ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
           xcrun altool --upload-app -f "$ipa" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
 
+      # !cancelled(), not the default success(): a rejected App Store upload
+      # must not cost the IPAs. They are the record of what was built.
       - uses: actions/upload-artifact@v4
-        if: env.HAS_SIGNING == 'true'
+        if: env.HAS_SIGNING == 'true' && !cancelled()
         with:
           name: spryte-ios
           path: build/ios-arm64/export/*.ipa
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
-        if: env.HAS_SIGNING == 'true'
+        if: env.HAS_SIGNING == 'true' && !cancelled()
         with:
           name: spryte-adhoc-ipa
           path: build/ios-arm64/export-adhoc/*.ipa
