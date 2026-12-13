@@ -60,3 +60,4 @@ targets:
           - -framework CoreVideo
           - -framework UniformTypeIdentifiers
           - -framework OpenGLES
+          - -framework CoreBluetooth

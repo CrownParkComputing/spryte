@@ -43,6 +43,9 @@
 	<!-- Same for SDL's accelerometer-as-joystick support, which is linked. -->
 	<key>NSMotionUsageDescription</key>
 	<string>Spryte does not use motion sensors.</string>
+	<!-- SDL links CoreBluetooth for Bluetooth game controllers. -->
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Spryte uses Bluetooth only to connect game controllers.</string>
 
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>
