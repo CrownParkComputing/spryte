@@ -21,10 +21,12 @@ targets:
     platform: iOS
     sources:
       - path: main.c
+      - path: scene_delegate.m
       - path: Assets.xcassets
       - path: PrivacyInfo.xcprivacy
     settings:
       base:
+        CLANG_ENABLE_OBJC_ARC: YES
         PRODUCT_NAME: Spryte
         PRODUCT_BUNDLE_IDENTIFIER: com.crownparkcomputing.spryte
         INFOPLIST_FILE: Info.plist

@@ -34,13 +34,20 @@ enum Shape {
     Block { rect: Rect, button: PadButton },
 }
 
+/// How wide the bottom row is, in units: the d-pad's reach from the left edge
+/// and the A/B/C arc's from the right, with room for a finger on each.
+const BOTTOM_ROW_UNITS: f32 = 12.0;
+
 /// Where the controls sit inside `area` (the safe content rectangle).
 fn layout(area: Rect) -> Vec<Shape> {
-    // One unit scales every control with the shorter side of the screen, with
-    // a ceiling so an iPad is not buried under thumb-sized dinner plates.
-    let u = (area.height() * 0.085).clamp(18.0, 52.0);
+    // One unit scales every control with the height of the screen, with the
+    // width so the d-pad and the A/B/C arc never share a finger on a narrow
+    // window, and with a ceiling so an iPad is not buried under thumb-sized
+    // dinner plates.
+    let u = (area.height() * 0.085)
+        .min(area.width() / BOTTOM_ROW_UNITS)
+        .clamp(16.0, 52.0);
     let (l, r, t, b) = (area.left(), area.right(), area.top(), area.bottom());
-    let mid = area.center().x;
     let mut shapes = vec![Shape::Dpad {
         center: Pos2::new(l + 2.7 * u, b - 2.9 * u),
         radius: 2.3 * u,
@@ -68,13 +75,19 @@ fn layout(area: Rect) -> Vec<Shape> {
         ),
         button: PadButton::RightShift,
     });
+    // P and X sit above the arc rather than between the thumbs: on a narrow
+    // window the bottom row is the d-pad's and the arc's alone.
     let pill = Vec2::new(1.9 * u, 0.9 * u);
+    let pill_top = b - 4.4 * u;
     shapes.push(Shape::Block {
-        rect: Rect::from_min_size(Pos2::new(mid - 0.3 * u - pill.x, b - 1.3 * u), pill),
+        rect: Rect::from_min_size(
+            Pos2::new(r - 0.4 * u - 0.6 * u - 2.0 * pill.x, pill_top),
+            pill,
+        ),
         button: PadButton::Play,
     });
     shapes.push(Shape::Block {
-        rect: Rect::from_min_size(Pos2::new(mid + 0.3 * u, b - 1.3 * u), pill),
+        rect: Rect::from_min_size(Pos2::new(r - 0.4 * u - pill.x, pill_top), pill),
         button: PadButton::Stop,
     });
     shapes
@@ -86,9 +99,14 @@ pub fn mask_for(area: Rect, touches: impl IntoIterator<Item = Pos2>) -> u32 {
     let shapes = layout(area);
     let mut mask = 0;
     for point in touches {
+        // One finger presses one control. The buttons are asked first: the
+        // d-pad's ring reaches past its drawn circle, and on a narrow window it
+        // would otherwise swallow the A/B/C discs beside it and steer while
+        // the player meant to press a button.
+        let mut pressed = 0;
         for shape in &shapes {
-            mask |= match *shape {
-                Shape::Dpad { center, radius } => dpad_mask(center, radius, point),
+            pressed |= match *shape {
+                Shape::Dpad { .. } => 0,
                 Shape::Round {
                     center,
                     radius,
@@ -110,6 +128,14 @@ pub fn mask_for(area: Rect, touches: impl IntoIterator<Item = Pos2>) -> u32 {
                 }
             };
         }
+        if pressed == 0 {
+            for shape in &shapes {
+                if let Shape::Dpad { center, radius } = *shape {
+                    pressed = dpad_mask(center, radius, point);
+                }
+            }
+        }
+        mask |= pressed;
     }
     mask
 }
@@ -266,8 +292,22 @@ mod tests {
         Rect::from_min_size(Pos2::ZERO, Vec2::new(852.0, 393.0))
     }
 
-    fn centre_of(button: PadButton) -> Pos2 {
-        layout(screen())
+    /// Every window shape the pad has to work in: a phone held sideways and
+    /// upright, the narrow window iPadOS gives an app that is not full screen,
+    /// and an iPad in both orientations.
+    fn windows() -> [Vec2; 6] {
+        [
+            Vec2::new(852.0, 393.0),
+            Vec2::new(393.0, 852.0),
+            Vec2::new(370.0, 1027.0),
+            Vec2::new(834.0, 1194.0),
+            Vec2::new(1194.0, 834.0),
+            Vec2::new(1366.0, 1024.0),
+        ]
+    }
+
+    fn centre_in(area: Rect, button: PadButton) -> Pos2 {
+        layout(area)
             .into_iter()
             .find_map(|shape| match shape {
                 Shape::Round {
@@ -281,20 +321,58 @@ mod tests {
 
     #[test]
     fn every_button_but_the_dpad_answers_its_own_centre() {
-        for button in [
-            PadButton::A,
-            PadButton::B,
-            PadButton::C,
-            PadButton::Play,
-            PadButton::Stop,
-            PadButton::LeftShift,
-            PadButton::RightShift,
-        ] {
-            assert_eq!(
-                mask_for(screen(), [centre_of(button)]),
-                button.mask(),
-                "{button:?}"
-            );
+        for size in windows() {
+            let area = Rect::from_min_size(Pos2::ZERO, size);
+            for button in [
+                PadButton::A,
+                PadButton::B,
+                PadButton::C,
+                PadButton::Play,
+                PadButton::Stop,
+                PadButton::LeftShift,
+                PadButton::RightShift,
+            ] {
+                assert_eq!(
+                    mask_for(area, [centre_in(area, button)]),
+                    button.mask(),
+                    "{button:?} in {size:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn no_two_controls_are_drawn_on_top_of_each_other() {
+        for size in windows() {
+            let area = Rect::from_min_size(Pos2::ZERO, size);
+            let drawn: Vec<Rect> = layout(area)
+                .iter()
+                .map(|shape| match *shape {
+                    Shape::Dpad { center, radius } | Shape::Round { center, radius, .. } => {
+                        Rect::from_center_size(center, Vec2::splat(radius * 2.0))
+                    }
+                    Shape::Block { rect, .. } => rect,
+                })
+                .collect();
+            for (first, a) in drawn.iter().enumerate() {
+                for (second, b) in drawn.iter().enumerate().skip(first + 1) {
+                    assert!(!a.intersects(*b), "{first} and {second} overlap in {size:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_dpad_still_leans_in_a_narrow_window() {
+        for size in [Vec2::new(370.0, 1027.0), Vec2::new(393.0, 852.0)] {
+            let area = Rect::from_min_size(Pos2::ZERO, size);
+            let Shape::Dpad { center, radius } = layout(area)[0] else {
+                panic!("the d-pad comes first");
+            };
+            let at = |dx: f32, dy: f32| mask_for(area, [center + Vec2::new(dx, dy) * radius]);
+            assert_eq!(at(0.0, 0.0), 0, "{size:?}");
+            assert_eq!(at(0.8, 0.0), PadButton::Right.mask(), "{size:?}");
+            assert_eq!(at(0.0, -0.8), PadButton::Up.mask(), "{size:?}");
         }
     }
 
@@ -321,7 +399,10 @@ mod tests {
         assert_eq!(mask_for(screen(), []), 0);
         let both = mask_for(
             screen(),
-            [centre_of(PadButton::A), centre_of(PadButton::LeftShift)],
+            [
+                centre_in(screen(), PadButton::A),
+                centre_in(screen(), PadButton::LeftShift),
+            ],
         );
         assert_eq!(both, PadButton::A.mask() | PadButton::LeftShift.mask());
     }
