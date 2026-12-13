@@ -43,6 +43,11 @@
 	<!-- Same for SDL's accelerometer-as-joystick support, which is linked. -->
 	<key>NSMotionUsageDescription</key>
 	<string>Spryte does not use motion sensors.</string>
+	<!-- SDL3's camera subsystem is compiled in and links AVCaptureDevice,
+	     so iOS demands this text from any binary that links it, used or not.
+	     Spryte never opens the camera. -->
+	<key>NSCameraUsageDescription</key>
+	<string>Spryte does not use the camera.</string>
 	<!-- SDL links CoreBluetooth for Bluetooth game controllers. -->
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Spryte uses Bluetooth only to connect game controllers.</string>
