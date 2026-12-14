@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-Spryte-Source-Available-1.0
 //
-// The scene delegate. winit creates its window before UIApplicationMain
-// connects a scene and makes it key and visible. A window that belongs to no
-// scene is never presented on iPadOS 26 and later, and the system keeps it at
-// a fixed size instead: the app shows as a narrow band in the middle of the
-// screen and the green zoom button does nothing.
+// The scene delegate. winit creates its window itself, usually before the
+// scene has connected, and makes it key and visible. A window that belongs to
+// no scene - or to a scene the app no longer owns - is never drawn: the app
+// shows as an empty card in the switcher, or as a black window.
 //
 // This delegate adopts the scene life cycle - which the iOS 27 SDK requires -
-// hands winit's own window to the scene, keeps it key, and asks for a window
-// as large as the screen.
+// finds winit's own window wherever UIKit has put it, hands it to the live
+// scene, keeps it key, and asks for a window as large as the screen.
 //
 // iPadOS 26 and later give no app the power to present itself full screen.
 // UIRequiresFullScreen is deprecated, and its compatibility mode keeps a
@@ -18,9 +17,26 @@
 // person takes the window full screen with the window controls.
 
 #import <UIKit/UIKit.h>
+#import <QuartzCore/QuartzCore.h>
 
 /// The UIWindow subclass winit allocates.
 static NSString *const SpryteWinitWindowClassName = @"WinitUIWindow";
+
+static BOOL SpryteIsWinitWindow(UIWindow *window) {
+    NSString *name = NSStringFromClass([window class]);
+    return [name isEqualToString:SpryteWinitWindowClassName] || [name hasPrefix:@"Winit"];
+}
+
+/// Every window this delegate has seen, so one that drops out of UIKit's lists
+/// can still be found. Weak, so a window that goes away is not kept alive.
+static NSHashTable<UIWindow *> *SpryteSeenWindows(void) {
+    static NSHashTable<UIWindow *> *table;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        table = [NSHashTable weakObjectsHashTable];
+    });
+    return table;
+}
 
 @interface SpryteSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property (nonatomic, strong) UIWindow *window;
@@ -59,9 +75,10 @@ static NSString *const SpryteWinitWindowClassName = @"WinitUIWindow";
     [self adoptWinitWindow];
     [self askForTheWholeScreen];
     // The order of winit's launch code and the scene's connection is not
-    // something this delegate controls, so look again shortly afterwards.
+    // something this delegate controls, so look again afterwards.
     [self adoptWinitWindowAfter:0.25];
     [self adoptWinitWindowAfter:1.5];
+    [self adoptWinitWindowAfter:4.0];
 }
 
 - (void)sceneWillEnterForeground:(UIScene *)scene {
@@ -71,7 +88,7 @@ static NSString *const SpryteWinitWindowClassName = @"WinitUIWindow";
 - (void)sceneDidBecomeActive:(UIScene *)scene {
     [self adoptWinitWindow];
     [self askForTheWholeScreen];
-    [self logGeometry:@"became active"];
+    [self logState:@"became active"];
 }
 
 - (void)sceneDidDisconnect:(UIScene *)scene {
@@ -84,12 +101,16 @@ static NSString *const SpryteWinitWindowClassName = @"WinitUIWindow";
         didUpdateCoordinateSpace:(id<UICoordinateSpace>)coordinateSpace
         interfaceOrientation:(UIInterfaceOrientation)interfaceOrientation
         traitCollection:(UITraitCollection *)traitCollection {
-    [self logGeometry:@"coordinate space"];
+    [self logState:@"coordinate space"];
 }
 
 #pragma mark - winit's window
 
 - (void)windowDidChange:(NSNotification *)notification {
+    id object = notification.object;
+    if ([object isKindOfClass:[UIWindow class]]) {
+        [SpryteSeenWindows() addObject:object];
+    }
     [self adoptWinitWindow];
 }
 
@@ -98,33 +119,71 @@ static NSString *const SpryteWinitWindowClassName = @"WinitUIWindow";
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
         [weakSelf adoptWinitWindow];
-        [weakSelf logGeometry:[NSString stringWithFormat:@"after %.2f s", delay]];
+        [weakSelf logState:[NSString stringWithFormat:@"after %.2f s", delay]];
     });
 }
 
-- (void)adoptWinitWindow {
-    if (_scene == nil) {
-        return;
-    }
-    NSMutableArray<UIWindow *> *candidates = [NSMutableArray arrayWithArray:_scene.windows];
+/// The scene the app is really showing. The one handed to this delegate can be
+/// a scene UIKit has already replaced, so prefer a foreground one.
+- (UIWindowScene *)liveScene {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-    // `windows` is the only list that still holds a window no scene owns.
-    for (UIWindow *window in [UIApplication sharedApplication].windows) {
-        if (window.windowScene == nil) {
-            [candidates addObject:window];
+    UIWindowScene *first = nil;
+    for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
+        if (![scene isKindOfClass:[UIWindowScene class]]) {
+            continue;
+        }
+        UIWindowScene *candidate = (UIWindowScene *)scene;
+        if (candidate.activationState == UISceneActivationStateForegroundActive) {
+            return candidate;
+        }
+        if (first == nil) {
+            first = candidate;
         }
     }
 #pragma clang diagnostic pop
-    for (UIWindow *window in candidates) {
-        if (![NSStringFromClass([window class]) isEqualToString:SpryteWinitWindowClassName]) {
+    return first != nil ? first : _scene;
+}
+
+/// Every window this process owns, from every list UIKit still keeps.
+- (NSArray<UIWindow *> *)allWindows {
+    NSMutableArray<UIWindow *> *windows = [NSMutableArray array];
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
+        if ([scene isKindOfClass:[UIWindowScene class]]) {
+            [windows addObjectsFromArray:((UIWindowScene *)scene).windows];
+        }
+    }
+    // `windows` is the only list that still holds a window no scene owns.
+    [windows addObjectsFromArray:[UIApplication sharedApplication].windows];
+#pragma clang diagnostic pop
+    for (UIWindow *window in SpryteSeenWindows()) {
+        [windows addObject:window];
+    }
+    return windows;
+}
+
+- (void)adoptWinitWindow {
+    UIWindowScene *scene = [self liveScene];
+    if (scene == nil) {
+        return;
+    }
+    for (UIWindow *window in [self allWindows]) {
+        if (!SpryteIsWinitWindow(window)) {
             continue;
         }
-        if (window.windowScene == nil) {
-            window.windowScene = _scene;
-        } else if (window.windowScene != _scene) {
-            continue;
+        UIWindowScene *owner = window.windowScene;
+        if (owner != scene) {
+            // A window left in a scene the app no longer owns is never drawn;
+            // moving it to the live scene is the only way to show it.
+            @try {
+                window.windowScene = scene;
+            } @catch (NSException *exception) {
+                NSLog(@"SpryteScene: could not move the window: %{public}@", exception.reason);
+            }
         }
+        [SpryteSeenWindows() addObject:window];
         self.window = window;
         if (!_hasPlacedWindow) {
             window.frame = [self sceneBounds];
@@ -135,15 +194,22 @@ static NSString *const SpryteWinitWindowClassName = @"WinitUIWindow";
         if (window.isHidden || !window.isKeyWindow) {
             [window makeKeyAndVisible];
         }
-        NSLog(@"SpryteScene: adopted window, frame %@, hidden %d, key %d",
-              NSStringFromCGRect(window.frame), window.isHidden, window.isKeyWindow);
+        NSLog(@"SpryteScene: adopted %{public}@ in scene %{public}@ (was %{public}@), "
+              @"frame %{public}@, hidden %d, key %d",
+              NSStringFromClass([window class]),
+              scene.session.persistentIdentifier,
+              owner != nil ? owner.session.persistentIdentifier : @"(none)",
+              NSStringFromCGRect(window.frame),
+              window.isHidden,
+              window.isKeyWindow);
     }
 }
 
 #pragma mark - The window's size
 
 - (void)askForTheWholeScreen {
-    UISceneSizeRestrictions *restrictions = _scene.sizeRestrictions;
+    UIWindowScene *scene = [self liveScene];
+    UISceneSizeRestrictions *restrictions = scene.sizeRestrictions;
     if (restrictions == nil) {
         // iPhone: the window is not resizable, so there is nothing to ask for.
         NSLog(@"SpryteScene: no size restrictions");
@@ -156,32 +222,70 @@ static NSString *const SpryteWinitWindowClassName = @"WinitUIWindow";
     CGFloat side = MAX(screen.size.width, screen.size.height);
     restrictions.minimumSize = CGSizeMake(side, side);
     restrictions.maximumSize = CGSizeMake(side, side);
-    NSLog(@"SpryteScene: asked for a window of %@", NSStringFromCGSize(restrictions.minimumSize));
+    NSLog(@"SpryteScene: asked for a window of %{public}@",
+          NSStringFromCGSize(restrictions.minimumSize));
 }
 
 - (CGRect)sceneBounds {
+    UIWindowScene *scene = [self liveScene];
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-    return _scene.coordinateSpace.bounds;
+    return scene.coordinateSpace.bounds;
 #pragma clang diagnostic pop
 }
 
 #pragma mark - Logging
 
-- (void)logGeometry:(NSString *)reason {
-    UIWindow *window = self.window;
-    UIView *view = window.rootViewController.view;
-    UISceneSizeRestrictions *restrictions = _scene.sizeRestrictions;
-    NSLog(@"SpryteScene: %@ - window %@, view %@, scene %@, key %d, hidden %d, "
-          @"restrictions %@ to %@",
-          reason,
-          window ? NSStringFromCGRect(window.frame) : @"(none)",
-          view ? NSStringFromCGRect(view.frame) : @"(none)",
-          NSStringFromCGRect([self sceneBounds]),
-          window.isKeyWindow,
-          window.isHidden,
-          restrictions ? NSStringFromCGSize(restrictions.minimumSize) : @"(none)",
-          restrictions ? NSStringFromCGSize(restrictions.maximumSize) : @"(none)");
+- (NSString *)describeWindow:(UIWindow *)window scene:(UIWindowScene *)scene {
+    UIViewController *controller = window.rootViewController;
+    UIView *view = controller.view;
+    CALayer *layer = view.layer;
+    NSMutableString *text = [NSMutableString string];
+    [text appendFormat:@"%@ frame %@ hidden %d key %d level %.1f",
+                       NSStringFromClass([window class]),
+                       NSStringFromCGRect(window.frame),
+                       window.isHidden,
+                       window.isKeyWindow,
+                       window.windowLevel];
+    [text appendFormat:@" scene %@%@",
+                       window.windowScene != nil
+                           ? window.windowScene.session.persistentIdentifier
+                           : @"(none)",
+                       window.windowScene == scene ? @" (live)" : @""];
+    [text appendFormat:@" controller %@ view %@ %@ layer %@",
+                       controller != nil ? NSStringFromClass([controller class]) : @"(none)",
+                       view != nil ? NSStringFromClass([view class]) : @"(none)",
+                       view != nil ? NSStringFromCGRect(view.frame) : @"(none)",
+                       layer != nil ? NSStringFromClass([layer class]) : @"(none)"];
+    if ([layer isKindOfClass:[CAMetalLayer class]]) {
+        [text appendFormat:@" drawable %.0fx%.0f",
+                           ((CAMetalLayer *)layer).drawableSize.width,
+                           ((CAMetalLayer *)layer).drawableSize.height];
+    }
+    return text;
+}
+
+- (void)logState:(NSString *)reason {
+    UIApplication *application = [UIApplication sharedApplication];
+    UIWindowScene *scene = [self liveScene];
+    NSMutableString *text = [NSMutableString string];
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    UIWindow *keyWindow = application.keyWindow;
+#pragma clang diagnostic pop
+    [text appendFormat:@"SpryteScene: %@ - app state %ld, scenes %lu, key window %@",
+                       reason,
+                       (long)application.applicationState,
+                       (unsigned long)application.connectedScenes.count,
+                       keyWindow != nil ? NSStringFromClass([keyWindow class]) : @"(none)"];
+    [text appendFormat:@"\n  live scene %@ %@ activation %ld",
+                       scene != nil ? scene.session.persistentIdentifier : @"(none)",
+                       NSStringFromCGRect([self sceneBounds]),
+                       (long)scene.activationState];
+    for (UIWindow *window in [self allWindows]) {
+        [text appendFormat:@"\n  window %@", [self describeWindow:window scene:scene]];
+    }
+    NSLog(@"%{public}@", text);
 }
 
 @end
