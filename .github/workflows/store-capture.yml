@@ -7,6 +7,12 @@ name: Store capture
 
 on:
   workflow_dispatch:
+    inputs:
+      simulator-run-id:
+        description: Reuse the spryte-simulator artifact from this completed run instead of rebuilding
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -21,6 +27,7 @@ env:
 jobs:
   build:
     name: iOS simulator (unsigned)
+    if: inputs.simulator-run-id == ''
     runs-on: macos-26
     timeout-minutes: 90
     steps:
@@ -46,6 +53,7 @@ jobs:
   capture:
     name: Capture (${{ matrix.device }})
     needs: build
+    if: always() && (needs.build.result == 'success' || needs.build.result == 'skipped')
     runs-on: macos-26
     timeout-minutes: 60
     strategy:
@@ -55,9 +63,17 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
+        if: inputs.simulator-run-id == ''
         with:
           name: spryte-simulator
           path: /tmp/spryte-simulator
+      - uses: actions/download-artifact@v4
+        if: inputs.simulator-run-id != ''
+        with:
+          name: spryte-simulator
+          path: /tmp/spryte-simulator
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.simulator-run-id }}
 
       - uses: actions/setup-java@v4
         with:
