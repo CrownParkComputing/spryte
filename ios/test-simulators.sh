@@ -55,12 +55,20 @@ launch_script() {
     if ! env \
         SIMCTL_CHILD_RETRO3DO_SCRIPT="$script" \
         SIMCTL_CHILD_RETRO3DO_SHOT_DIR="$shot_dir" \
-        xcrun simctl launch "$udid" "$bundle_id" >"$log" 2>&1; then
+        xcrun simctl launch --terminate-running-process \
+        --stdout="$log.stdout" --stderr="$log.stderr" \
+        "$udid" "$bundle_id" >"$log" 2>&1; then
         cat "$log"
         echo "::error::could not launch $bundle_id on $udid"
         return 1
     fi
     cat "$log"
+}
+
+collect_unified_log() {
+    local udid="$1" path="$2"
+    xcrun simctl spawn "$udid" log show --style compact --last 4m \
+        --predicate 'process == "Spryte"' >"$path" 2>&1 || true
 }
 
 copy_shots() {
@@ -85,6 +93,7 @@ capture_landscape() {
     local outside=$!
     sleep 28
     xcrun simctl terminate "$udid" "$bundle_id" >/dev/null 2>&1 || true
+    collect_unified_log "$udid" "shots/$prefix-launch.unified"
     wait "$outside" 2>/dev/null || true
     copy_shots "$prefix" "$shot_dir"
 }
@@ -100,6 +109,7 @@ capture_ipad_portrait() {
     launch_script "$udid" "$script" "$shot_dir" "shots/$prefix-portrait-launch.log"
     sleep 20
     xcrun simctl terminate "$udid" "$bundle_id" >/dev/null 2>&1 || true
+    collect_unified_log "$udid" "shots/$prefix-portrait-launch.unified"
     copy_shots "$prefix" "$shot_dir"
 }
 
@@ -128,6 +138,7 @@ record_preview() {
     launch_script "$udid" "$script" "$shot_dir" "shots/$prefix-preview-launch.log" || true
     sleep 29
     xcrun simctl terminate "$udid" "$bundle_id" >/dev/null 2>&1 || true
+    collect_unified_log "$udid" "shots/$prefix-preview-launch.unified"
 
     # SIGINT, not SIGKILL: simctl finalises the movie on interrupt and leaves
     # a truncated, unplayable file on anything harsher.
