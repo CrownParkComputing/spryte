@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: LicenseRef-Spryte-Source-Available-1.0
+# Supplementary iPad portrait shots. The same seeded shelf order as
+# store-shots.yaml makes the built-in demo the rightmost spine.
+appId: com.crownparkcomputing.spryte
+---
+- launchApp
+- setOrientation: PORTRAIT
+- waitForAnimationToEnd:
+    timeout: 7000
+- takeScreenshot: 06-portrait-shelf
+
+- tapOn:
+    point: "57%,85%"
+    repeat: 2
+    delay: 100
+- waitForAnimationToEnd:
+    timeout: 14000
+- takeScreenshot: 07-portrait-demo

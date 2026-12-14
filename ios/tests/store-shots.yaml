@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: LicenseRef-Spryte-Source-Available-1.0
+# Landscape App Store screenshots. egui exposes no UIKit accessibility tree,
+# so the shelf and pad are driven by proportional points; the seeding in
+# ios/test-simulators.sh fixes the number and order of the spines.
+appId: com.crownparkcomputing.spryte
+---
+- launchApp
+- setOrientation: LANDSCAPE_LEFT
+
+# The opening unboxing takes 5.2 seconds, then the shelf fades in.
+- waitForAnimationToEnd:
+    timeout: 7000
+- takeScreenshot: 01-shelf
+
+# The first invented spine opens its procedural case.
+- tapOn:
+    point: "45%,78%"
+- waitForAnimationToEnd:
+    timeout: 1800
+- takeScreenshot: 02-case
+
+# Start again rather than finding the case's way back by coordinate.
+- killApp
+- launchApp
+- setOrientation: LANDSCAPE_LEFT
+- waitForAnimationToEnd:
+    timeout: 6800
+
+# The built-in demo is the fifth, rightmost spine after the four seeded ones.
+# The drawer, disc drop, spin-up and first drawn frame take several seconds.
+- tapOn:
+    point: "55%,78%"
+    repeat: 2
+    delay: 100
+- waitForAnimationToEnd:
+    timeout: 14000
+- takeScreenshot: 03-demo
+
+# Move the marker with the right side of the pad. Movement persists after the
+# finger leaves, unlike the A/B/C colour, so the still is distinct evidence of
+# the on-screen controls.
+- longPressOn:
+    point: "17%,80%"
+- waitForAnimationToEnd:
+    timeout: 700
+- takeScreenshot: 04-pad
+
+- tapOn:
+    point: "94%,7%"
+- waitForAnimationToEnd:
+    timeout: 1400
+- takeScreenshot: 05-settings

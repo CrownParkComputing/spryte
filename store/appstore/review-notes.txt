@@ -1,0 +1,13 @@
+Spryte is an independently written emulator of the 3DO Interactive Multiplayer (Panasonic/Goldstar, 1993). "Spryte" is the 3DO's own term for the primitive its graphics hardware draws.
+
+To review it without supplying any content: the app opens on the console with a shelf of cases beneath it. The last spine is "Spryte Original Hardware Demo", a demonstration program written for this app. Double-tap it. It needs no commercial system ROM and no game disc: it boots the emulator, draws a test screen, checks the machine's memory and reports the result, and takes input from the on-screen pad - the D-pad moves the white marker, and A, B and C change its colour. The demonstration plays a quiet test tone once its DSP audio check starts.
+
+The on-screen pad appears while a title is running and no game controller is connected. The menu button takes you back to the console.
+
+To try a game: copy disc images and a 3DO system ROM into Spryte's folder in the Files app (On My iPad > Spryte), then use "rescan library" in Settings (Paths tab). Each disc becomes a spine on the shelf.
+
+What the app contains: no commercial system ROM and no game content, bundled, downloaded or sold. The only ROM images it ships are this developer's own - the demonstration above and a small boot ROM that runs the machine's self-test. There is no account, no sign-in, no network access, no advertising and no in-app purchase.
+
+The camera, microphone and motion permission strings are present only because the audio and input libraries the app links reference those APIs. Spryte never opens the camera, never records and never reads motion sensors; Bluetooth is used only for game controllers.
+
+Note for App Review: this is a new product, not a resubmission of app 6808591874 (Retro-3DO). It has a different bundle identifier, name, icon, interface and listing. The shared part is the emulator itself, which is this developer's own code.

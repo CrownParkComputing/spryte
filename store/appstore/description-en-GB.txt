@@ -1,0 +1,19 @@
+A spryte is what the 3DO called the thing it drew. Not a rectangle stamped onto the screen, but a picture mapped corner by corner onto any four points you choose — which is how games in 1993 scaled, turned and threw sprites around a machine that had no 3D pipeline to do it for them. Getting that one operation right is most of what this app is, so it is what the app is called.
+
+Spryte runs 3DO Interactive Multiplayer software on iPhone and iPad.
+
+It opens on the console itself: a 3DO on a table, and a shelf of cases beneath it. Tap a spine to look at the case. Double-tap it to put the disc in and switch the machine on. There is no library to configure, no account and no sign-in anywhere in it.
+
+The last spine is "Spryte Original Hardware Demo", a demonstration written for this app, and it asks nothing of you — no disc, no system ROM, no setup. It boots the emulator, draws a test screen, checks the machine's memory and reports the result, then hands you a marker: the D-pad moves it, and A, B and C change its colour. It plays a quiet test tone.
+
+To add your own, copy disc images and a 3DO system ROM into Spryte's folder in the Files app (On My iPad > Spryte), then use "rescan library" in Settings. Each disc becomes a spine. Spryte reads .chd, .iso and .cue/.bin images, and takes each title from the file name.
+
+Play with the on-screen pad or a game controller. The pad appears while a title is running and no controller is connected, and the menu button takes you back to the console. Every 3DO button can be rebound in Settings. The console's battery-backed memory is kept for each game and written as you play.
+
+Settings also carries the picture — crisp, or as the hardware drew it — the speed controls, and a wiki of the machine: what each chip does, how this emulator was built, and a compatibility table drawn from its own test runs.
+
+Underneath: the ARM60 processor, the MADAM and CLIO chipsets with the DSP that drives the sound, the video display list, the daisy-chained controller bus, and CD media including CHD images.
+
+Spryte contains no commercial system ROM and no games, and it cannot fetch them. Bring images of discs you own. The only ROM images it ships are its own: the demonstration, and a small self-test boot ROM used when you have not supplied a system ROM.
+
+Spryte is not affiliated with, endorsed by, or connected to The 3DO Company, Panasonic, or any rights holder in 3DO hardware, software or trade marks.

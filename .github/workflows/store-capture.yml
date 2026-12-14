@@ -1,0 +1,102 @@
+name: Store capture
+
+# Screenshots and the preview video for the App Store, captured on
+# simulators because the sizes Apple accepts (2868x1320 and 2752x2064) come
+# from those devices and no other. Nothing here is needed to ship a build;
+# it runs only when asked for.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spryte-store-capture
+  cancel-in-progress: false
+
+env:
+  BUNDLE_ID: com.crownparkcomputing.spryte
+
+jobs:
+  build:
+    name: iOS simulator (unsigned)
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - name: Use Xcode 26
+        run: |
+          x=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$x"
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+      - name: Build for the simulator
+        run: TARGET=simulator ./ios/build-ios-macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spryte-simulator
+          path: build/xcode-simulator/Build/Products/Release-iphonesimulator/Spryte.app
+          if-no-files-found: error
+
+  capture:
+    name: Capture (${{ matrix.device }})
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iphone-6.9in, ipad-13in]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: spryte-simulator
+          path: /tmp/spryte-simulator
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install pinned simulator interaction tool
+        run: |
+          curl -fL --retry 3 https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.12.1/maestro.zip -o /tmp/maestro.zip
+          curl -fL --retry 3 https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.12.1/checksums_sha256.txt -o /tmp/maestro-checksums.txt
+          (cd /tmp && grep 'maestro.zip' maestro-checksums.txt | shasum -a 256 -c -)
+          unzip -q /tmp/maestro.zip -d "$RUNNER_TEMP/maestro"
+          echo "$RUNNER_TEMP/maestro/maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Install screenshot exporter
+        run: |
+          python3 -m venv "$RUNNER_TEMP/screenshot-tools"
+          "$RUNNER_TEMP/screenshot-tools/bin/pip" install --disable-pip-version-check Pillow==13.0.0
+          echo "SHOT_PYTHON=$RUNNER_TEMP/screenshot-tools/bin/python" >> "$GITHUB_ENV"
+
+      - name: Capture screenshots and the preview
+        env:
+          MAESTRO_CLI_NO_ANALYTICS: 'true'
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: '180000'
+        run: ./ios/test-simulators.sh "${{ matrix.device }}"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spryte-screenshots-${{ matrix.device }}
+          path: shots
+          if-no-files-found: error
+
+      # The raw simulator recording. Converted to Apple's preview sizes and
+      # trimmed to the 15-30s window off the runner, where the cut can be
+      # chosen by watching it rather than guessed.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spryte-preview-${{ matrix.device }}
+          path: previews
+          if-no-files-found: warn

@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: LicenseRef-Spryte-Source-Available-1.0
+# The App Store preview: console and shelf, the demo going in, then movement
+# and colour through the touch pad. Maestro's long press is three seconds;
+# the raw recording is trimmed into Apple's 15-30 second window afterwards.
+appId: com.crownparkcomputing.spryte
+---
+- launchApp
+- setOrientation: LANDSCAPE_LEFT
+- waitForAnimationToEnd:
+    timeout: 7000
+
+- tapOn:
+    point: "55%,78%"
+    repeat: 2
+    delay: 100
+- waitForAnimationToEnd:
+    timeout: 12500
+
+# Right on the D-pad, then A, B and C on the right-hand arc.
+- longPressOn:
+    point: "17%,80%"
+- longPressOn:
+    point: "79%,84%"
+- longPressOn:
+    point: "86%,84%"
+- longPressOn:
+    point: "93%,84%"
