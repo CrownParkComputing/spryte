@@ -32,14 +32,16 @@ impl GuiApp {
         for image in captures {
             if let Some(name) = self.shots.pop_front() {
                 let path = format!("{dir}/{name}.png");
-                let _ = image::save_buffer(
+                match image::save_buffer(
                     &path,
                     image.as_raw(),
                     image.size[0] as u32,
                     image.size[1] as u32,
                     image::ExtendedColorType::Rgba8,
-                );
-                println!("shot {path}");
+                ) {
+                    Ok(()) => println!("shot {path}"),
+                    Err(error) => eprintln!("shot {path}: {error}"),
+                }
             }
         }
         if self.script.is_empty() {
@@ -58,11 +60,11 @@ impl GuiApp {
                 }
                 "case" | "load" => {
                     if let Some(index) = self.resolve_game(arg) {
-                        self.selected = Some(index);
+                        self.state.view = crate::gui::app::View::Machine;
                         if verb == "load" {
-                            self.launch_game(index, true);
+                            self.machine_insert(index);
                         } else {
-                            self.state.view = crate::gui::app::View::Launcher;
+                            self.open_case(index);
                         }
                     }
                 }
@@ -246,7 +248,7 @@ mod tests {
         app.run_script(&ctx);
         assert!(app.script.is_empty(), "due actions all drained");
         assert_ne!(app.script_pad, 0, "pad action latched button A");
-        assert_eq!(app.selected, Some(0), "case action selected the game");
+        assert_eq!(app.machine.case_open, Some(0), "case action opened the case");
     }
 
     #[test]
@@ -300,7 +302,8 @@ mod tests {
         });
         out.textures_delta.clear();
         assert_eq!(app.selected, Some(0));
-        assert_eq!(app.state.view, View::Launcher);
+        assert_eq!(app.machine.case_open, Some(0));
+        assert_eq!(app.state.view, View::Machine);
 
         // key:escape injects a real Escape key event into the viewport input.
         app.set_script("0:key:escape");

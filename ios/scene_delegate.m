@@ -180,7 +180,7 @@ static NSHashTable<UIWindow *> *SpryteSeenWindows(void) {
             @try {
                 window.windowScene = scene;
             } @catch (NSException *exception) {
-                NSLog(@"SpryteScene: could not move the window: %{public}@", exception.reason);
+                NSLog(@"SpryteScene: could not move the window: %@", exception.reason);
             }
         }
         [SpryteSeenWindows() addObject:window];
@@ -194,8 +194,8 @@ static NSHashTable<UIWindow *> *SpryteSeenWindows(void) {
         if (window.isHidden || !window.isKeyWindow) {
             [window makeKeyAndVisible];
         }
-        NSLog(@"SpryteScene: adopted %{public}@ in scene %{public}@ (was %{public}@), "
-              @"frame %{public}@, hidden %d, key %d",
+        NSLog(@"SpryteScene: adopted %@ in scene %@ (was %@), "
+              @"frame %@, hidden %d, key %d",
               NSStringFromClass([window class]),
               scene.session.persistentIdentifier,
               owner != nil ? owner.session.persistentIdentifier : @"(none)",
@@ -222,7 +222,7 @@ static NSHashTable<UIWindow *> *SpryteSeenWindows(void) {
     CGFloat side = MAX(screen.size.width, screen.size.height);
     restrictions.minimumSize = CGSizeMake(side, side);
     restrictions.maximumSize = CGSizeMake(side, side);
-    NSLog(@"SpryteScene: asked for a window of %{public}@",
+    NSLog(@"SpryteScene: asked for a window of %@",
           NSStringFromCGSize(restrictions.minimumSize));
 }
 
@@ -285,7 +285,7 @@ static NSHashTable<UIWindow *> *SpryteSeenWindows(void) {
     for (UIWindow *window in [self allWindows]) {
         [text appendFormat:@"\n  window %@", [self describeWindow:window scene:scene]];
     }
-    NSLog(@"%{public}@", text);
+    NSLog(@"%@", text);
 }
 
 @end

@@ -25,8 +25,9 @@ pub fn split_action(action: &str) -> (&str, &str) {
 }
 
 /// The actions the automation interpreter understands.
-pub const ACTIONS: [&str; 12] = [
-    "shot", "case", "load", "lid", "esc", "pad", "key", "click", "eject", "tray", "close", "power",
+pub const ACTIONS: [&str; 16] = [
+    "shot", "case", "load", "lid", "esc", "pad", "release", "key", "click", "eject", "tray",
+    "close", "power", "shutdown", "debug", "settings",
 ];
 
 #[cfg(test)]

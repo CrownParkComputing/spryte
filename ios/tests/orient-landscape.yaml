@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-Spryte-Source-Available-1.0
+appId: com.crownparkcomputing.spryte
+---
+- setOrientation: LANDSCAPE_LEFT

@@ -3,9 +3,11 @@
 #
 # Capture App Store screenshots and the preview video on one simulator.
 #
-# The app is egui, which exposes no UIKit accessibility, so the flows in
-# ios/tests drive it by tapping points. Nothing here asserts anything about
-# what is on screen: the pictures are the evidence and a person looks at
+# The app drives itself with RETRO3DO_SCRIPT and captures its own viewport:
+# egui has no UIKit accessibility tree, and XCTest's screenshots are of the
+# springboard rather than the scene this app draws. simctl still records the
+# preview from the real display. Nothing here asserts anything about what is
+# on screen: the pictures and film are the evidence and a person looks at
 # them.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -17,7 +19,6 @@ if [ -z "$app" ]; then
 fi
 test -n "$app"
 mkdir -p shots previews
-maestro --version
 
 find_device() {
     xcrun simctl list devices available --json | python3 -c '
@@ -39,24 +40,92 @@ print(subprocess.check_output(["xcrun", "simctl", "create", "Spryte-" + pattern,
 ' "$1"
 }
 
+rotate_device() {
+    local udid="$1" orientation="$2" flow="$3"
+    if xcrun devicectl device orientation set --device "$udid" "$orientation" >/dev/null 2>&1; then
+        return
+    fi
+    echo "::warning::devicectl would not rotate $udid to $orientation; using Maestro"
+    maestro --udid "$udid" test "ios/tests/$flow"
+}
+
+launch_script() {
+    local udid="$1" script="$2" shot_dir="$3" log="$4"
+    xcrun simctl terminate "$udid" "$bundle_id" >/dev/null 2>&1 || true
+    if ! env \
+        SIMCTL_CHILD_RETRO3DO_SCRIPT="$script" \
+        SIMCTL_CHILD_RETRO3DO_SHOT_DIR="$shot_dir" \
+        xcrun simctl launch "$udid" "$bundle_id" >"$log" 2>&1; then
+        cat "$log"
+        echo "::error::could not launch $bundle_id on $udid"
+        return 1
+    fi
+    cat "$log"
+}
+
+copy_shots() {
+    local prefix="$1" shot_dir="$2"
+    mkdir -p "shots/$prefix-inapp"
+    cp "$shot_dir"/*.png "shots/$prefix-inapp/" 2>/dev/null || true
+    ls -la "shots/$prefix-inapp"
+}
+
+capture_landscape() {
+    local udid="$1" prefix="$2" data="$3"
+    local shot_dir="$data/Documents/shots"
+    mkdir -p "$shot_dir"
+    rm -f "$shot_dir"/*.png 2>/dev/null || true
+    rotate_device "$udid" landscapeLeft orient-landscape.yaml
+
+    # The console's opening show ends into the shelf; the case, the demo's
+    # drawer load, play with the pad, and settings follow on the script clock.
+    local script='7:shot:01-shelf;7.8:case:Aurora;10:shot:02-case;11:load:Demo;19.5:shot:03-demo;20.2:pad:Right;21.2:release;22:shot:04-pad;23:settings:controller;25:shot:05-settings;26:close'
+    launch_script "$udid" "$script" "$shot_dir" "shots/$prefix-launch.log"
+    ( sleep 20; xcrun simctl io "$udid" screenshot "shots/$prefix-external.png" >/dev/null 2>&1 || true ) &
+    local outside=$!
+    sleep 28
+    xcrun simctl terminate "$udid" "$bundle_id" >/dev/null 2>&1 || true
+    wait "$outside" 2>/dev/null || true
+    copy_shots "$prefix" "$shot_dir"
+}
+
+capture_ipad_portrait() {
+    local udid="$1" prefix="$2" data="$3"
+    local shot_dir="$data/Documents/shots"
+    mkdir -p "$shot_dir"
+    rm -f "$shot_dir"/*.png 2>/dev/null || true
+    rotate_device "$udid" portrait orient-portrait.yaml
+
+    local script='7:shot:06-portrait-shelf;8:load:Demo;17.5:shot:07-portrait-demo;18.5:close'
+    launch_script "$udid" "$script" "$shot_dir" "shots/$prefix-portrait-launch.log"
+    sleep 20
+    xcrun simctl terminate "$udid" "$bundle_id" >/dev/null 2>&1 || true
+    copy_shots "$prefix" "$shot_dir"
+}
+
 # The App Store preview video.
 #
-# Recorded in its own pass, after the screenshot flows, and never alongside
-# them: a still taken while recordVideo is running comes back a two-colour
-# frame, which passes every automatic check and is useless.
-#
-# Length is not controlled here. simctl writes the file when it is
-# interrupted, so this records however long the flow takes and the result is
-# trimmed to Apple's 15-30s window afterwards.
+# Recorded in its own pass, after the screenshot captures, and never alongside
+# them: a still taken while recordVideo is running can come back a two-colour
+# frame. Length is not controlled exactly here. simctl writes the file when it
+# is interrupted, so the result is trimmed to Apple's 15-30s window afterwards.
 record_preview() {
-    local udid="$1" prefix="$2"
+    local udid="$1" prefix="$2" data="$3"
+    local shot_dir="$data/Documents/shots"
+    mkdir -p previews "$shot_dir"
+    rm -f "previews/$prefix.mov"
     echo "Recording preview on $prefix"
     xcrun simctl io "$udid" recordVideo --codec h264 --force "previews/$prefix.mov" &
     local recorder=$!
     sleep 3                      # let the recorder attach before anything moves
-    maestro --udid "$udid" test ios/tests/preview-video.yaml || \
-        echo "::warning::preview flow failed on $prefix; keeping whatever was recorded"
-    sleep 2
+
+    # Shelf and machine first, then the demo going in, movement on the d-pad,
+    # and A, B and C. The pad actions latch until release.
+    local script='6.8:load:Demo;16.5:pad:Right;19.5:release;20:pad:A;22:release;22.5:pad:B;24:release;24.5:pad:C;26:release;27:close'
+    launch_script "$udid" "$script" "$shot_dir" "shots/$prefix-preview-launch.log" || true
+    sleep 29
+    xcrun simctl terminate "$udid" "$bundle_id" >/dev/null 2>&1 || true
+
     # SIGINT, not SIGKILL: simctl finalises the movie on interrupt and leaves
     # a truncated, unplayable file on anything harsher.
     kill -INT "$recorder" 2>/dev/null || true
@@ -90,26 +159,22 @@ test_device() {
     done
     printf 'library = %s\n' "$data/Documents" > "$data/Library/Application Support/Spryte/launcher.conf"
 
-    maestro --udid "$udid" test --test-output-dir "shots/$prefix-shots" \
-        --format junit --output "shots/$prefix-shots.xml" ios/tests/store-shots.yaml
-
     if [ "$prefix" = ipad-13in ]; then
-        maestro --udid "$udid" test --test-output-dir "shots/$prefix-portrait" \
-            --format junit --output "shots/$prefix-portrait.xml" ios/tests/ipad-portrait.yaml
+        capture_ipad_portrait "$udid" "$prefix" "$data"
     fi
-
-    record_preview "$udid" "$prefix"
-    xcrun simctl shutdown "$udid"
+    capture_landscape "$udid" "$prefix" "$data"
+    record_preview "$udid" "$prefix" "$data"
+    xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
 }
 
 if [ "$#" = 0 ]; then devices=(iphone-6.9in ipad-13in); else devices=("$@"); fi
 for device in "${devices[@]}"; do
     case "$device" in
-        iphone-6.9in) test_device 'iPhone 16 Pro Max' "$device" ;;
+        iphone-6.9in) test_device 'iPhone 17 Pro Max' "$device" ;;
         ipad-13in) test_device 'iPad Pro 13-inch' "$device" ;;
         *) echo "Unknown device: $device" >&2; exit 1 ;;
     esac
 done
 
-# Export PNG pixels in the orientation XCTest records in their metadata.
+# Export PNG pixels in the orientation their capture metadata records.
 "${SHOT_PYTHON:-python3}" ios/tests/normalise_shots.py shots "${devices[@]}"
