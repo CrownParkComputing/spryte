@@ -78,10 +78,11 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 
-	<!-- The scene life cycle. Without it iPadOS 26 and later never
-	     presents the app's window full screen, and an app built with the
-	     iOS 27 SDK does not launch at all. SpryteSceneDelegate hands
-	     winit's window to the scene and asks for the whole screen. -->
+	<!-- The scene life cycle. Without it iPadOS 26 and later leaves the
+	     app's window outside every scene, so the system never presents it,
+	     and an app built with the iOS 27 SDK does not launch at all.
+	     SpryteSceneDelegate hands winit's window to the scene, keeps it
+	     key and asks for a window as large as the screen. -->
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

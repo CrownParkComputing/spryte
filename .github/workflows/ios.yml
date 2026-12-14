@@ -34,8 +34,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Use Xcode 26
-        # Not 27: the iOS 27 SDK requires the UIScene lifecycle, which the
-        # winit UIKit backend does not adopt; the app then dies at launch.
+        # The iOS 27 SDK requires the UIScene life cycle (TN3187). The app
+        # adopts it through its own scene delegate, so the SDK can move once
+        # that has been exercised on a device; Apple requires it from April
+        # 2027.
         run: |
           x=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
           sudo xcode-select -s "$x"

@@ -293,7 +293,7 @@ mod tests {
     }
 
     /// Every window shape the pad has to work in: a phone held sideways and
-    /// upright, the narrow window iPadOS gives an app that is not full screen,
+    /// upright, the narrow window a windowed iPad app can be dragged down to,
     /// and an iPad in both orientations.
     fn windows() -> [Vec2; 6] {
         [
