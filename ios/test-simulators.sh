@@ -115,7 +115,10 @@ record_preview() {
     mkdir -p previews "$shot_dir"
     rm -f "previews/$prefix.mov"
     echo "Recording preview on $prefix"
-    xcrun simctl io "$udid" recordVideo --codec h264 --force "previews/$prefix.mov" &
+    # Bash starts non-interactive background jobs with SIGINT ignored, and
+    # simctl only finalises the movie on SIGINT. Reset the disposition in the
+    # child or the kill below is a no-op and this step never finishes.
+    ( trap - INT; exec xcrun simctl io "$udid" recordVideo --codec h264 --force "previews/$prefix.mov" ) &
     local recorder=$!
     sleep 3                      # let the recorder attach before anything moves
 
