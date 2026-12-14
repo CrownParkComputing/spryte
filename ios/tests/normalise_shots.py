@@ -48,7 +48,7 @@ def export(root, prefixes):
             ]
             assert len(candidates) == 1, (prefix, name, candidates)
             with Image.open(candidates[0]) as source:
-                image = ImageOps.exif_transpose(source)
+                image = ImageOps.exif_transpose(source).convert("RGB")
                 expected = landscape[::-1] if "portrait" in name else landscape
                 assert image.size == expected, (candidates[0], image.size, expected)
                 image.save(destination / (name + ".png"), format="PNG")
