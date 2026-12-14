@@ -20,8 +20,8 @@ appId: com.crownparkcomputing.spryte
 - longPressOn:
     point: "17%,80%"
 - longPressOn:
-    point: "79%,84%"
+    point: "80%,88%"
 - longPressOn:
-    point: "86%,84%"
+    point: "86%,88%"
 - longPressOn:
-    point: "93%,84%"
+    point: "93%,88%"

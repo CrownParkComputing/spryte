@@ -46,7 +46,7 @@ appId: com.crownparkcomputing.spryte
 - takeScreenshot: 04-pad
 
 - tapOn:
-    point: "94%,7%"
+    point: "94%,3.5%"
 - waitForAnimationToEnd:
     timeout: 1400
 - takeScreenshot: 05-settings
