@@ -5,6 +5,8 @@
 //! The one place the launcher window is opened, shared by the desktop
 //! `retro3do-gui` binary and the iOS static library (`crates/spryte-ios`).
 
+use std::sync::Arc;
+
 use eframe::egui;
 
 use crate::gui::app::GuiApp;
@@ -19,6 +21,24 @@ pub fn native_options() -> eframe::NativeOptions {
     } else {
         wgpu::PresentMode::AutoNoVsync
     };
+    let mut wgpu_setup = eframe::egui_wgpu::WgpuSetupCreateNew::without_display_handle();
+    wgpu_setup.device_descriptor = Arc::new(|adapter| {
+        let supported = adapter.limits();
+        let base_limits = if adapter.get_info().backend == wgpu::Backend::Gl {
+            wgpu::Limits::downlevel_webgl2_defaults()
+        } else {
+            wgpu::Limits::default()
+        }
+        .or_worse_values_from(&supported);
+        wgpu::DeviceDescriptor {
+            label: Some("egui wgpu device"),
+            required_limits: wgpu::Limits {
+                max_texture_dimension_2d: 8192.min(supported.max_texture_dimension_2d),
+                ..base_limits
+            },
+            ..Default::default()
+        }
+    });
     eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_inner_size([960.0, 720.0]),
         wgpu_options: eframe::egui_wgpu::WgpuConfiguration {
@@ -26,6 +46,7 @@ pub fn native_options() -> eframe::NativeOptions {
                 present_mode,
                 ..eframe::egui_wgpu::SurfaceConfig::HIGH_THROUGHPUT
             },
+            wgpu_setup: eframe::egui_wgpu::WgpuSetup::CreateNew(wgpu_setup),
             ..Default::default()
         },
         ..Default::default()
