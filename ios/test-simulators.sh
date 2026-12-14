@@ -42,10 +42,10 @@ print(subprocess.check_output(["xcrun", "simctl", "create", "Spryte-" + pattern,
 
 rotate_device() {
     local udid="$1" orientation="$2" flow="$3"
-    if xcrun devicectl device orientation set --device "$udid" "$orientation" >/dev/null 2>&1; then
-        return
-    fi
-    echo "::warning::devicectl would not rotate $udid to $orientation; using Maestro"
+    # devicectl's simulator rotation spends minutes reaching its own timeout
+    # on the Xcode 26 runners and then fails. Maestro's first driver startup
+    # is slow but deterministic.
+    echo "Rotating $udid to $orientation"
     maestro --udid "$udid" test "ios/tests/$flow"
 }
 
