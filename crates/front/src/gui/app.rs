@@ -2437,6 +2437,65 @@ mod tests {
     }
 
     #[test]
+    fn the_on_screen_pad_recolours_the_demo_marker_while_a_b_or_c_is_held() {
+        use crate::gui::PadButton;
+
+        let mut state = State::new(None, None);
+        state
+            .power_on_bytes(retro3do_core::rom::DEMO, None)
+            .expect("the built-in demo needs no BIOS and no disc");
+        let marker = |state: &State| {
+            state
+                .machine()
+                .presentation_picture()
+                .map(|picture| picture.pixels[408 * 320 + 152])
+        };
+        // The front end advances in 125k-cycle quanta and can stop at each
+        // presentation; the demo's CPU-drawn opening takes tens of millions of
+        // cycles before the marker is on screen.
+        let mut white = false;
+        for _ in 0..480 {
+            state.runner.advance().expect("the demo keeps running");
+            if marker(&state) == Some([248, 248, 240]) {
+                white = true;
+                break;
+            }
+        }
+        assert!(white, "with no pad held the marker is white");
+
+        for (name, button, expected) in [
+            ("A", PadButton::A, [248, 0, 0]),
+            ("B", PadButton::B, [0, 248, 0]),
+            ("C", PadButton::C, [0, 0, 240]),
+        ] {
+            state
+                .apply_pad_masks(button.mask(), &[])
+                .expect("one pad and an end marker fit the field");
+            let mut recoloured = false;
+            for _ in 0..64 {
+                state.runner.advance().expect("the demo keeps running");
+                if marker(&state) == Some(expected) {
+                    recoloured = true;
+                    break;
+                }
+            }
+            assert!(recoloured, "{name} recolours the marker");
+
+            state
+                .apply_pad_masks(0, &[])
+                .expect("one pad and an end marker fit the field");
+            let mut released = false;
+            for _ in 0..64 {
+                state.runner.advance().expect("the demo keeps running");
+                if marker(&state) == Some([248, 248, 240]) {
+                    released = true;
+                    break;
+                }
+            }
+            assert!(released, "released, the marker is white again");
+        }
+    }
+    #[test]
     fn power_off_stops_machine_execution_and_clears_live_state() {
         let mut state = State::new(None, None);
         state

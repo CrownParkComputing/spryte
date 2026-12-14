@@ -33,6 +33,8 @@ const BOARD_H: f32 = 16.0;
 const TITLE_H: f32 = 34.0;
 /// Below this the window has no room for a shelf and the machine keeps it all.
 const SHELF_MIN_H: f32 = 192.0;
+/// The least the console keeps when the shelf is shown.
+const MACHINE_MIN_H: f32 = 150.0;
 
 impl GuiApp {
     /// The key a hidden title is remembered by: the disc's own file stem,
@@ -98,8 +100,12 @@ impl GuiApp {
         Some(handle)
     }
 
-    /// The height the shelf asks of a view `available` tall. A short window
-    /// keeps the machine whole and shows no shelf at all.
+    /// The height the shelf asks of a view `available` tall. A window too
+    /// short to hold both keeps the machine whole and shows no shelf at all.
+    ///
+    /// The machine keeps `MACHINE_MIN_H` at the least. A phone held the way
+    /// the app is played on is about 410 points tall, and it has to reach the
+    /// library: the shelf is the only way to start a disc.
     pub fn shelf_height(&self, available: f32) -> f32 {
         // A disc on its way in means the machine is booting, and a machine
         // that is on is past the library: either way the shelf goes away.
@@ -111,7 +117,7 @@ impl GuiApp {
             return 0.0;
         }
         let want = (available * 0.52).clamp(SHELF_MIN_H, 380.0);
-        if available - want < 220.0 {
+        if available - want < MACHINE_MIN_H {
             0.0
         } else {
             want
@@ -532,6 +538,12 @@ mod tests {
         let root = scratch("height");
         let app = app_with(&root, &["Battle Chess (USA)"]);
         assert_eq!(app.shelf_height(260.0), 0.0, "no room for both");
+        // A phone in landscape is about 410 points tall once the status
+        // line and the panel's own margins are taken off, and it still has
+        // to reach the library.
+        let phone = app.shelf_height(409.0);
+        assert!(phone >= SHELF_MIN_H, "a phone gets a shelf: {phone}");
+        assert!(409.0 - phone >= MACHINE_MIN_H, "and keeps its console");
         let tall = app.shelf_height(900.0);
         assert!(tall >= SHELF_MIN_H, "a tall window gets a shelf: {tall}");
         assert!(tall <= 380.0, "but never more than the strip needs: {tall}");
