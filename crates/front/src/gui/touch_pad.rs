@@ -64,15 +64,13 @@ fn layout(area: Rect) -> Vec<Shape> {
         });
     }
     let shoulder = Vec2::new(2.6 * u, 1.0 * u);
+    let shoulder_top = t + 46.0 + 0.4 * u;
     shapes.push(Shape::Block {
-        rect: Rect::from_min_size(Pos2::new(l + 0.4 * u, t + 0.4 * u), shoulder),
+        rect: Rect::from_min_size(Pos2::new(l + 0.4 * u, shoulder_top), shoulder),
         button: PadButton::LeftShift,
     });
     shapes.push(Shape::Block {
-        rect: Rect::from_min_size(
-            Pos2::new(r - 0.4 * u - shoulder.x, t + 0.4 * u),
-            shoulder,
-        ),
+        rect: Rect::from_min_size(Pos2::new(r - 0.4 * u - shoulder.x, shoulder_top), shoulder),
         button: PadButton::RightShift,
     });
     // P and X sit above the arc rather than between the thumbs: on a narrow
@@ -405,6 +403,27 @@ mod tests {
             ],
         );
         assert_eq!(both, PadButton::A.mask() | PadButton::LeftShift.mask());
+    }
+
+    #[test]
+    fn the_right_shoulder_hit_area_stays_below_the_chrome_icons() {
+        for size in windows() {
+            let area = Rect::from_min_size(Pos2::ZERO, size);
+            let rect = layout(area)
+                .into_iter()
+                .find_map(|shape| match shape {
+                    Shape::Block { rect, button } if button == PadButton::RightShift => Some(rect),
+                    _ => None,
+                })
+                .expect("right shoulder is on the pad");
+            let hit = rect.expand(rect.height() * 0.25);
+            let chrome =
+                Rect::from_min_size(Pos2::new(size.x - 300.0, 0.0), Vec2::new(300.0, 46.0));
+            assert!(
+                !hit.intersects(chrome),
+                "{size:?}: {hit:?} meets {chrome:?}"
+            );
+        }
     }
 
     #[test]
