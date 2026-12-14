@@ -56,7 +56,8 @@ launch_script() {
         SIMCTL_CHILD_RETRO3DO_SCRIPT="$script" \
         SIMCTL_CHILD_RETRO3DO_SHOT_DIR="$shot_dir" \
         xcrun simctl launch --terminate-running-process \
-        --stdout="$log.stdout" --stderr="$log.stderr" \
+        --stdout="$shot_dir/$(basename "$log").stdout" \
+        --stderr="$shot_dir/$(basename "$log").stderr" \
         "$udid" "$bundle_id" >"$log" 2>&1; then
         cat "$log"
         echo "::error::could not launch $bundle_id on $udid"
@@ -75,6 +76,7 @@ copy_shots() {
     local prefix="$1" shot_dir="$2"
     mkdir -p "shots/$prefix-inapp"
     cp "$shot_dir"/*.png "shots/$prefix-inapp/" 2>/dev/null || true
+    cp "$shot_dir"/*.stdout "$shot_dir"/*.stderr shots/ 2>/dev/null || true
     ls -la "shots/$prefix-inapp"
 }
 
