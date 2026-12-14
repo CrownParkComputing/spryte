@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: spryte-store-capture
@@ -74,6 +75,7 @@ jobs:
           path: /tmp/spryte-simulator
           repository: ${{ github.repository }}
           run-id: ${{ inputs.simulator-run-id }}
+          github-token: ${{ github.token }}
 
       - uses: actions/setup-java@v4
         with:
