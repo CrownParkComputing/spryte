@@ -1,0 +1,5 @@
+Spryte 2.0 opens on the console itself: a 3DO on a table, with your library as a shelf of cases beneath it. Open a case, put its disc in, and watch the drawer, spindle and access lamp work.
+
+The new Spryte Original Hardware Demo is the last spine and needs no system ROM or disc. It boots the emulator, checks the machine and plays a test tone, then lets you move a marker with the D-pad and recolour it with A, B and C.
+
+Library scanning now reads .chd, .iso and .cue/.bin images from Spryte's folder in Files. Settings adds rebinding, picture and speed controls, and a clean-room hardware wiki. Saves are kept separately for each game.
