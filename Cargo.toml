@@ -29,6 +29,13 @@ toml = "0.8"
 # retro3do-trace = { path = "../spryte-core/crates/trace" }
 # retro3do-harness = { path = "../spryte-core/crates/harness" }
 
+# winit 0.30 creates its UIWindow before UIKit connects a scene and never
+# attaches it to one, which leaves current iOS simulators black. Use the
+# minimal, reviewed v0.30.13 backport from rust-windowing/winit#4224, pinned
+# to an immutable commit, until winit 0.31 lands with proper scene support.
+[patch.crates-io]
+winit = { git = "https://github.com/Blackfall-Labs/winit", rev = "f22b1e0c38b5e6f56205b2429ffff30c1e92ce42" }
+
 [profile.test]
 opt-level = 2
 
