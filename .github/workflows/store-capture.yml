@@ -40,7 +40,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: spryte-simulator
-          path: build/xcode-simulator/Build/Products/Release-iphonesimulator/Spryte.app
+          path: build/xcode-simulator/Build/Products/Release-iphonesimulator
           if-no-files-found: error
 
   capture:
